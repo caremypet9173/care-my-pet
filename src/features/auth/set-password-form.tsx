@@ -6,6 +6,7 @@ import { useRouter } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { authMessages } from "./messages";
+import { authDesignMessages } from "./design-messages";
 import "@/styles/auth.css";
 import {
   IconEye,
@@ -15,12 +16,20 @@ import {
   IconAlertCircle,
 } from "@tabler/icons-react";
 
-export function SetPasswordForm() {
+export function SetPasswordForm({
+  mode = "setup",
+}: {
+  mode?: "setup" | "recovery";
+}) {
   const locale = useLocale();
   const router = useRouter();
   const t = authMessages[locale];
+  const d = authDesignMessages[locale];
+  const isRecovery = mode === "recovery";
   const [password, setPassword] = useState("");
+  const [repeatPassword, setRepeatPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showRepeat, setShowRepeat] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const messageRef = useRef<HTMLDivElement>(null);
@@ -37,13 +46,20 @@ export function SetPasswordForm() {
       showError(t.hint);
       return;
     }
+    if (password !== repeatPassword) {
+      showError(t.mismatch);
+      return;
+    }
     setBusy(true);
     setError("");
     try {
       const supabase = createClient();
       const { error: updateError } = await supabase.auth.updateUser({ password });
       if (updateError) {
-        showError(t.failed);
+        const isSamePassword =
+          updateError.code === "same_password" ||
+          /different from the old password/i.test(updateError.message ?? "");
+        showError(isSamePassword ? t.samePassword : t.failed);
       } else {
         router.replace("/app");
         router.refresh();
@@ -58,11 +74,19 @@ export function SetPasswordForm() {
   return (
     <div className="auth-content set-password-box">
       <div className="auth-form-heading">
-        <div style={{ display: "inline-flex", alignItems: "center", gap: ".5rem", marginBottom: ".5rem", color: "#164d34" }}>
+        <div
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: ".5rem",
+            marginBottom: ".5rem",
+            color: "#164d34",
+          }}
+        >
           <IconShieldCheck size={28} aria-hidden="true" />
         </div>
-        <h1>{t.setPassword}</h1>
-        <p>{t.setPasswordIntro}</p>
+        <h1>{isRecovery ? t.resetPasswordTitle : t.setPassword}</h1>
+        <p>{isRecovery ? t.resetPasswordIntro : t.setPasswordIntro}</p>
       </div>
 
       {error ? (
@@ -100,33 +124,74 @@ export function SetPasswordForm() {
           />
           <button
             type="button"
-            aria-label={showPassword ? "Ukryj hasło" : "Pokaż hasło"}
+            aria-label={showPassword ? d.hide : d.show}
             aria-pressed={showPassword}
             onClick={() => setShowPassword(!showPassword)}
           >
-            {showPassword ? <IconEyeOff size={18} aria-hidden="true" /> : <IconEye size={18} aria-hidden="true" />}
+            {showPassword ? (
+              <IconEyeOff size={18} aria-hidden="true" />
+            ) : (
+              <IconEye size={18} aria-hidden="true" />
+            )}
           </button>
         </div>
         <small id="set-password-hint">{t.hint}</small>
 
+        <label htmlFor="set-password-repeat">{t.repeat}</label>
+        <div className="auth-password">
+          <input
+            id="set-password-repeat"
+            name="repeat"
+            type={showRepeat ? "text" : "password"}
+            autoComplete="new-password"
+            required
+            minLength={12}
+            maxLength={128}
+            value={repeatPassword}
+            onChange={(e) => setRepeatPassword(e.target.value)}
+            disabled={busy}
+          />
+          <button
+            type="button"
+            aria-label={showRepeat ? d.hide : d.show}
+            aria-pressed={showRepeat}
+            onClick={() => setShowRepeat(!showRepeat)}
+          >
+            {showRepeat ? (
+              <IconEyeOff size={18} aria-hidden="true" />
+            ) : (
+              <IconEye size={18} aria-hidden="true" />
+            )}
+          </button>
+        </div>
+
         <Button type="submit" loading={busy}>
-          {t.savePassword}
+          {isRecovery ? t.resetPasswordSubmit : t.savePassword}
           <IconArrowRight size={16} aria-hidden="true" />
         </Button>
       </form>
 
-      <div style={{ marginTop: "1rem", textAlign: "center" }}>
-        <button
-          type="button"
-          onClick={() => {
-            router.replace("/app");
-            router.refresh();
-          }}
-          style={{ background: "transparent", border: "none", color: "var(--color-text-muted)", fontSize: ".8125rem", cursor: "pointer", textDecoration: "underline" }}
-        >
-          {t.skipPassword} →
-        </button>
-      </div>
+      {!isRecovery ? (
+        <div style={{ marginTop: "1rem", textAlign: "center" }}>
+          <button
+            type="button"
+            onClick={() => {
+              router.replace("/app");
+              router.refresh();
+            }}
+            style={{
+              background: "transparent",
+              border: "none",
+              color: "var(--color-text-muted)",
+              fontSize: ".8125rem",
+              cursor: "pointer",
+              textDecoration: "underline",
+            }}
+          >
+            {t.skipPassword} →
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

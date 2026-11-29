@@ -278,7 +278,12 @@ export function AuthForm({ mode, configured, initialError }: {
 
             {!register && (
               <>
-                <label htmlFor="password">{t.password}</label>
+                <div className="auth-field-header">
+                  <label htmlFor="password">{t.password}</label>
+                  <Link href="/forgot-password" className="auth-forgot-link">
+                    {t.forgotPasswordLink}
+                  </Link>
+                </div>
                 <div className="auth-password">
                   <input
                     id="password"

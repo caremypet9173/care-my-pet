@@ -7,7 +7,7 @@ import { getSupabaseConfig } from "./lib/supabase/config";
 const internationalize = createMiddleware(routing);
 
 const HOME_ROUTE_PATTERN = /^\/(?:(?:pl|en)\/?)?$/;
-const AUTH_ROUTE_PATTERN = /^\/(?:pl|en)\/(?:app|login|register|auth)(?:\/|$)/;
+const AUTH_ROUTE_PATTERN = /^\/(?:pl|en)\/(?:app|login|register|forgot-password|auth)(?:\/|$)/;
 const TOKEN_ROUTE_PATTERN =
   /^\/(?:pl|en)\/(?:shared|archive|recover|invite)(?:\/|$)/;
 const TOKEN_SESSION_ROUTE_PATTERN =

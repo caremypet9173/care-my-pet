@@ -125,6 +125,8 @@ function mapRouteTemplateToName(routeTemplate: string): string {
       return "login";
     case "/register":
       return "register";
+    case "/forgot-password":
+      return "forgot_password";
     default:
       return routeTemplate.startsWith("/demo/") ? "demo" : "other";
   }

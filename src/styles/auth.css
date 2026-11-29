@@ -133,6 +133,11 @@
 .auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--color-border); }
 .auth-form-panel .auth-form { gap: .5rem; }
 .auth-form-panel .auth-form label { font-size: .75rem; margin-top: .25rem; }
+.auth-field-header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .25rem; }
+.auth-form-panel .auth-field-header label { margin-top: 0; }
+.auth-forgot-link { display: inline-flex; align-items: center; min-height: 44px; font-size: .75rem; font-weight: 600; color: var(--color-primary); text-decoration: underline; text-underline-offset: .2em; }
+.auth-back-link { margin: 0; }
+.auth-back-link a { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; font-size: .8125rem; font-weight: 600; color: var(--color-primary); }
 .auth-form-panel .auth-form input { font-size: .875rem; min-height: 44px; padding: .7rem .875rem; background: var(--color-surface); border-color: var(--color-control-border); }
 .auth-form-panel .auth-form small { color: var(--color-text-muted); font-size: .6875rem; }
 .auth-form-panel .auth-form .button { font-size: .75rem; }

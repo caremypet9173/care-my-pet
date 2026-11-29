@@ -4,7 +4,7 @@
 project_id = "care-my-pet"
 
 [auth]
-site_url = "http://127.0.0.1:3000"
+site_url = "https://caremypet.pl"
 additional_redirect_urls = [
   "http://127.0.0.1:3000/pl/auth/callback",
   "http://127.0.0.1:3000/en/auth/callback",
@@ -14,6 +14,9 @@ additional_redirect_urls = [
   "http://localhost:3000/en/auth/callback",
   "http://localhost:3000/pl/auth/confirm",
   "http://localhost:3000/en/auth/confirm",
+  "https://caremypet.pl/**",
+  "https://www.caremypet.pl/**",
+  "https://care-my-pet-flax.vercel.app/**",
 ]
 minimum_password_length = 12
 
@@ -35,6 +38,10 @@ sender_name = "env(SUPABASE_AUTH_SMTP_SENDER_NAME)"
 [auth.email.template.confirmation]
 subject = "Care My Pet — potwierdź adres e-mail / confirm your email"
 content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Care My Pet — zresetuj hasło / reset your password"
+content_path = "./supabase/templates/recovery.html"
 
 [auth.external.google]
 enabled = true

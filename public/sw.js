@@ -19,7 +19,7 @@ const PRECACHE_ASSETS = [
 
 // Private, tokenized, and auth routes MUST NEVER be stored in or served from Cache Storage
 const PRIVATE_NAV_PATTERN =
-  /^\/(?:pl|en)\/(?:app|shared|archive|recover|invite|login|register|auth)(?:\/|$)/;
+  /^\/(?:pl|en)\/(?:app|shared|archive|recover|invite|login|register|forgot-password|auth)(?:\/|$)/;
 
 const OFFLINE_HTML =
   "<!DOCTYPE html><html lang='pl'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Care My Pet — Offline</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#fbf9f4;color:#1f241f;margin:0;padding:2rem;display:grid;place-items:center;min-height:100vh}main{max-width:28rem;background:#fff;border:1px solid #dfd7c8;border-radius:16px;padding:1.5rem}h1{color:#164d34;font-size:1.25rem;margin-top:0}p{color:#526462;line-height:1.5}</style></head><body><main><h1>Brak połączenia z internetem</h1><p>Aplikacja Care My Pet wymaga połączenia z siecią, aby bezpiecznie wyświetlić prywatną kartotekę zdrowia pupila. Wróć, gdy odzyskasz połączenie.</p></main></body></html>";

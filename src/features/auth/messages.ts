@@ -25,6 +25,16 @@ const pl = {
   setPasswordIntro: "Witaj w CareMyPet! Podaj hasło (min. 12 znaków), aby móc logować się do aplikacji.",
   savePassword: "Zapisz hasło i wejdź do aplikacji",
   skipPassword: "Przejdź do aplikacji",
+  forgotPasswordLink: "Nie pamiętasz hasła?",
+  forgotPasswordTitle: "Resetowanie hasła",
+  forgotPasswordIntro: "Podaj adres e-mail powiązany z Twoim kontem. Wyślemy link, który pozwoli ustawić nowe hasło.",
+  forgotPasswordSubmit: "Wyślij link do resetu hasła",
+  forgotPasswordSent: "Jeśli ten adres e-mail jest powiązany z kontem w Care My Pet, wysłaliśmy link do zresetowania hasła. Sprawdź skrzynkę odbiorczą (oraz folder spam).",
+  backToLogin: "Wróć do logowania",
+  resetPasswordTitle: "Ustaw nowe hasło",
+  resetPasswordIntro: "Wpisz nowe hasło (min. 12 znaków) i powtórz je, aby odzyskać dostęp do konta.",
+  resetPasswordSubmit: "Zapisz nowe hasło i wejdź do aplikacji",
+  samePassword: "Nowe hasło musi różnić się od poprzedniego.",
 };
 const en: typeof pl = {
   login: "Sign in", register: "Create account", google: "Continue with Google",
@@ -51,5 +61,15 @@ const en: typeof pl = {
   setPasswordIntro: "Welcome to CareMyPet! Set a password (min. 12 characters) to sign in to the app.",
   savePassword: "Save password and enter app",
   skipPassword: "Continue to app",
+  forgotPasswordLink: "Forgot password?",
+  forgotPasswordTitle: "Reset password",
+  forgotPasswordIntro: "Enter the email address associated with your account. We will send you a link to set a new password.",
+  forgotPasswordSubmit: "Send password reset link",
+  forgotPasswordSent: "If this email address is associated with a Care My Pet account, we sent a password reset link. Check your inbox (and spam folder).",
+  backToLogin: "Back to sign in",
+  resetPasswordTitle: "Set a new password",
+  resetPasswordIntro: "Enter a new password (min. 12 characters) and confirm it to restore access to your account.",
+  resetPasswordSubmit: "Save new password and enter app",
+  samePassword: "Your new password must be different from your previous password.",
 };
 export const authMessages: Record<Locale, typeof pl> = { pl, en };

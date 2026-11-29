@@ -44,6 +44,17 @@ test("parseAuthConfirmParams preserves explicit safe next path and rejects open 
   });
 });
 
+test("parseAuthConfirmParams defaults recovery links to /app/set-password?mode=recovery", () => {
+  const url = new URL(
+    "https://caremypet.pl/pl/auth/confirm?token_hash=pkce_rec123&type=recovery",
+  );
+  assert.deepEqual(parseAuthConfirmParams(url.searchParams), {
+    tokenHash: "pkce_rec123",
+    type: "recovery",
+    nextPath: "/app/set-password?mode=recovery",
+  });
+});
+
 test("parseAuthConfirmParams rejects unknown OTP types", () => {
   const invalid = new URL(
     "https://caremypet.pl/pl/auth/confirm?token_hash=hash_3&type=unknown",

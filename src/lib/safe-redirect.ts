@@ -88,9 +88,11 @@ export function parseAuthConfirmParams(
 
   const type = isValidConfirmType(rawType) ? rawType : null;
   const defaultNext =
-    type === "email" || type === "signup" || type === "magiclink"
-      ? "/app/set-password"
-      : "/app";
+    type === "recovery"
+      ? "/app/set-password?mode=recovery"
+      : type === "email" || type === "signup" || type === "magiclink"
+        ? "/app/set-password"
+        : "/app";
   const nextPath = sanitizeRelativePath(rawNext, defaultNext);
 
   return { tokenHash, type, nextPath };

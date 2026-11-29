@@ -63,6 +63,49 @@ test("email registration sends activation link for eligible pilot email", async 
   await expect(page).toHaveURL(/\/en\/register$/);
 });
 
+test("forgot password flow sends clean recovery redirect and is accessible", async ({ page }) => {
+  let recoverCalled = false;
+  let recoverRedirectTo = "";
+  let recoverEmail = "";
+  await page.route("**/auth/v1/recover*", async (route) => {
+    recoverCalled = true;
+    const reqUrl = new URL(route.request().url());
+    recoverRedirectTo = reqUrl.searchParams.get("redirect_to") ?? "";
+    const body = route.request().postDataJSON();
+    recoverEmail = body.email ?? "";
+    await route.fulfill({ json: {} });
+  });
+
+  await page.goto("/pl/login");
+  await page.getByRole("button", { name: "Rozumiem", exact: true }).click();
+  await page.getByRole("link", { name: "Nie pamiętasz hasła?" }).click();
+  await expect(page).toHaveURL(/\/pl\/forgot-password$/);
+  await expect(page.getByRole("heading", { name: "Resetowanie hasła" })).toBeVisible();
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
+
+  await page.getByLabel("Adres e-mail").fill("Tester@Example.com");
+  await page.getByRole("button", { name: "Wyślij link do resetu hasła", exact: true }).click();
+  await expect.poll(() => recoverCalled).toBe(true);
+  expect(recoverEmail).toBe("tester@example.com");
+  expect(recoverRedirectTo).toMatch(/\/pl\/auth\/confirm$/);
+  expect(recoverRedirectTo).not.toContain("?");
+  await expect(page.getByRole("heading", { name: "Sprawdź skrzynkę e-mail" })).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("Jeśli ten adres e-mail jest powiązany z kontem w Care My Pet");
+
+  await page.setViewportSize({ width: 320, height: 740 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  recoverCalled = false;
+  await page.goto("/en/forgot-password");
+  await expect(page.getByRole("heading", { name: "Reset password" })).toBeVisible();
+  await page.getByLabel("Email address").fill("user@example.com");
+  await page.getByRole("button", { name: "Send password reset link", exact: true }).click();
+  await expect.poll(() => recoverCalled).toBe(true);
+  expect(recoverRedirectTo).toMatch(/\/en\/auth\/confirm$/);
+  expect(recoverRedirectTo).not.toContain("?");
+  await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
+});
+
 test("failed login allows retry", async ({ page }) => {
   await page.route("**/auth/v1/token**", route => route.fulfill({ status: 400, json: { code: "invalid_credentials", msg: "Invalid login credentials" } }));
   await page.goto("/pl/login");
