@@ -44,8 +44,11 @@ test("email registration sends activation link for eligible pilot email", async 
     await route.fulfill({ json: { eligible: true, has_account: false } });
   });
   let otpCalled = false;
+  let otpRedirectTo = "";
   await page.route("**/auth/v1/otp*", async (route) => {
     otpCalled = true;
+    const reqUrl = new URL(route.request().url());
+    otpRedirectTo = reqUrl.searchParams.get("redirect_to") ?? "";
     const body = route.request().postDataJSON();
     expect(body.email).toBe("tester@example.com");
     await route.fulfill({ json: {} });
@@ -54,6 +57,8 @@ test("email registration sends activation link for eligible pilot email", async 
   await page.getByLabel("Email address").fill("tester@example.com");
   await page.getByRole("button", { name: "Send activation link", exact: true }).click();
   await expect.poll(() => otpCalled).toBe(true);
+  expect(otpRedirectTo).toMatch(/\/en\/auth\/confirm$/);
+  expect(otpRedirectTo).not.toContain("?");
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
   await expect(page).toHaveURL(/\/en\/register$/);
 });

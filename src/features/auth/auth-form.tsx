@@ -94,8 +94,9 @@ export function AuthForm({ mode, configured, initialError }: {
           return;
         }
 
-        // 2. Wyślij bezpieczny link rejestracyjny / aktywacyjny
-        const callbackUrl = `${window.location.origin}/${locale}/auth/confirm?next=${encodeURIComponent("/app/set-password")}`;
+        // 2. Wyślij bezpieczny link rejestracyjny / aktywacyjny (bez query stringa,
+        //    bo szablon e-mail Supabase dokleja ?token_hash=...&type=email do {{ .RedirectTo }})
+        const callbackUrl = `${window.location.origin}/${locale}/auth/confirm`;
         const { error: otpError } = await supabase.auth.signInWithOtp({
           email,
           options: {
