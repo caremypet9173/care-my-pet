@@ -1,5 +1,15 @@
 # Instrukcje projektu Care My Pet
 
+## Publikacja po implementacji
+
+Po implementacji i pomyślnych testach od razu utwórz commit zmian z zadania
+i wypchnij go przez `git-shell.ps1` na `origin/main`, chyba że użytkownik
+wskaże inną gałąź lub poprosi o wstrzymanie publikacji.
+W ramach tego samego zadania wdróż przez Supabase CLI wszystkie zmiany
+wymagane przez tę wersję aplikacji do projektu `lrlnqmciarjvngvquchu`
+(np. zmienione Edge Functions, migracje lub konfigurację Auth).
+Sprawdź wynik pushu i potwierdź stan wdrożonych elementów w Supabase.
+
 ## Git przez Docker
 
 W tym projekcie wszystkie operacje Git wykonuj przez `git-shell.ps1`, który
