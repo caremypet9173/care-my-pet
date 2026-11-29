@@ -1,16 +1,20 @@
 <!doctype html>
-<html lang="pl">
-  <head><meta charset="utf-8"><title>Care My Pet</title></head>
-  <body>
-    <h1>Care My Pet</h1>
-    <p>Potwierdź adres e-mail, aby dokończyć tworzenie konta.</p>
-    <p><a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=email">Potwierdź adres e-mail</a></p>
-    <p>Jeśli nie zakładasz konta w Care My Pet, zignoruj tę wiadomość.</p>
-    <hr>
-    <div lang="en">
-      <p>Confirm your email address to finish creating your account.</p>
-      <p><a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=email">Confirm your email</a></p>
-      <p>If you did not sign up for Care My Pet, ignore this email.</p>
-    </div>
-  </body>
-</html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Care My Pet</title></head>
+<body style="margin:0;padding:0;background:#ffffff;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;"><tr><td align="center" style="padding:12px;">
+<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:560px;width:100%;margin:0 auto;padding:24px;background:#fbf9f4;color:#1f241f;border:1px solid #ece5d8;border-radius:16px;text-align:left;box-sizing:border-box;">
+<div style="text-align:center;margin-bottom:20px;"><h1 style="color:#164d34;font-size:22px;font-weight:700;margin:0 0 6px;">Care My Pet</h1><p style="color:#526462;font-size:13px;line-height:1.5;margin:0;">Cyfrowa kartoteka zdrowia Twoich pupili<br><span lang="en">Digital health record for your pets</span></p></div>
+<div lang="pl" style="background:#ffffff;border:1px solid #dfd7c8;border-radius:12px;padding:24px;margin-bottom:18px;">
+<span style="display:inline-block;margin:0 0 14px;padding:4px 10px;border-radius:999px;background:#f4faf6;border:1px solid #b8d4c5;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#164d34;">Potwierdzenie konta</span>
+<h2 style="margin:0 0 14px;font-size:18px;line-height:1.35;color:#1f241f;">Potwierdź swój adres e-mail</h2>
+<p style="margin:0 0 14px;font-size:14px;color:#333c3a;line-height:1.58;">Potwierdź adres e-mail, aby dokończyć tworzenie konta w Care My Pet.</p>
+<div style="text-align:center;margin:24px 0;"><a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=email" style="display:inline-block;padding:12px 24px;border-radius:8px;background:#164d34;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">Potwierdź adres e-mail</a></div>
+<p style="margin:0;font-size:12px;color:#526462;line-height:1.5;">Jeśli nie zakładasz konta w Care My Pet, zignoruj tę wiadomość.</p></div>
+<div lang="en" style="background:#ffffff;border:1px solid #dfd7c8;border-radius:12px;padding:24px;margin-bottom:18px;">
+<span style="display:inline-block;margin:0 0 14px;padding:4px 10px;border-radius:999px;background:#f4faf6;border:1px solid #b8d4c5;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#164d34;">Account confirmation</span>
+<h2 style="margin:0 0 14px;font-size:18px;line-height:1.35;color:#1f241f;">Confirm your email address</h2>
+<p style="margin:0 0 14px;font-size:14px;color:#333c3a;line-height:1.58;">Confirm your email address to finish creating your Care My Pet account.</p>
+<div style="text-align:center;margin:24px 0;"><a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=email" style="display:inline-block;padding:12px 24px;border-radius:8px;background:#164d34;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">Confirm your email</a></div>
+<p style="margin:0;font-size:12px;color:#526462;line-height:1.5;">If you did not sign up for Care My Pet, ignore this email.</p></div>
+<p style="text-align:center;font-size:11px;color:#718b80;margin:0;line-height:1.5;">Care My Pet · Wspólna opieka nad zdrowiem zwierząt<br><span lang="en">Collaborative pet health care</span></p>
+</div></td></tr></table></body></html>
