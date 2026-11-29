@@ -965,7 +965,7 @@ export const medicalReportsGuideContent: Record<
       {
         number: "1",
         title: "Wybierz plik z wynikami (PDF, JPG lub PNG)",
-        body: "Na Pulpicie domowym kliknij skrót „Badanie” na karcie wybranego pupila (albo wejdź w jego kartotekę → zakładka Wyniki badań → „Dodaj badanie”). Przeciągnij plik lub wybierz go z telefonu/dysku — obsługujemy PDF, JPG i PNG do 12 MB (do 10 stron w jednym PDF).",
+        body: "Na Pulpicie domowym na karcie pupila wybierz „Dodaj dokument”, a następnie „Wynik badania” (albo wejdź w jego kartotekę → zakładka Wyniki badań → „Dodaj badanie”). Przeciągnij plik lub wybierz go z telefonu/dysku — obsługujemy PDF, JPG i PNG do 12 MB (do 10 stron w jednym PDF).",
         tip: "Przed uruchomieniem AI aplikacja automatycznie sprawdza skrót pliku (SHA-256) i ostrzeże Cię, jeśli ten sam dokument został już wcześniej dodany.",
         shots: [
           {
@@ -1054,7 +1054,7 @@ export const medicalReportsGuideContent: Record<
       {
         number: "1",
         title: "Pick a document (PDF, JPG, or PNG)",
-        body: "Click the quick “Report” button on a pet’s dashboard card (or open the pet record → Results → “Add report”). Drop or pick a PDF, JPG, or PNG up to 12 MB (up to 10 pages per PDF).",
+        body: "Choose “Add document” and then “Test result” on the pet’s dashboard card (or open the pet record → Results → “Add report”). Drop or pick a PDF, JPG, or PNG up to 12 MB (up to 10 pages per PDF).",
         tip: "Before calling AI, the app checks the file’s SHA-256 fingerprint and warns you if the exact same document is already saved.",
         shots: [
           {

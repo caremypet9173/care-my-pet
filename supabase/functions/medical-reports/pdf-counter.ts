@@ -1,6 +1,6 @@
 import { PDFDocument } from 'npm:pdf-lib@1.17.1';
 
-export const MAX_PDF_PAGES = 10;
+export { MAX_PDF_PAGES } from "../_shared/pdf-limits.mjs";
 
 export class UnreadablePdfError extends Error {
   constructor(message = 'unreadable_pdf') {

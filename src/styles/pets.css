@@ -993,3 +993,21 @@
   gap: 0.5rem;
   flex-shrink: 0;
 }
+
+.document-choice {
+  max-width: 38rem;
+  margin: 1rem auto;
+  padding: 1rem;
+  display: grid;
+  gap: .75rem;
+}
+.document-choice .button {
+  flex-direction: column;
+  align-items: flex-start;
+  white-space: normal;
+  padding: 1rem;
+}
+.document-choice .button span { font-weight: 400; }
+@media (max-width: 380px) {
+  .household-card-actions { flex-wrap: wrap; }
+}

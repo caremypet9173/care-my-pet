@@ -5,7 +5,7 @@ import { getPet, listPetSwitcherPets } from "@/features/pets/data";
 import { getHouseholdDetails } from "@/features/household/data";
 import { HouseholdRecoveryBanner } from "@/features/household/recovery-banner";
 import { PetArchivedBlockedCard } from "@/features/pets/pet-archived-notice";
-import { ReviewForm } from "@/features/medical/review-form";
+import { DocumentIntake } from "@/features/medical/document-intake";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/types";
 import "@/styles/medical.css";
@@ -62,5 +62,5 @@ export default async function NewReportPage({params}:{params:Promise<{id:string}
   const otherPets = switcherPets
     .filter((p) => p.id !== pet.id)
     .map((p) => ({ id: p.id, imie: p.imie }));
-  return <ReviewForm pet={pet} otherPets={otherPets} />;
+  return <DocumentIntake key={pet.id} pet={pet} otherPets={otherPets} />;
 }

@@ -379,12 +379,12 @@ export function HouseholdDashboard({
                   {!readOnly && (
                     <Link
                       className="button button--secondary button--sm household-card-upload"
-                      href={`/app/pets/${pet.id}/results/new`}
-                      title={`${d.upload} — ${pet.imie}`}
-                      aria-label={`${d.upload} — ${pet.imie}`}
+                      href={`/app/pets/${pet.id}/results/new?mode=choose`}
+                      title={`${pl ? "Dodaj dokument" : "Add document"} — ${pet.imie}`}
+                      aria-label={`${pl ? "Dodaj dokument" : "Add document"} — ${pet.imie}`}
                     >
                       <IconUpload size={15} aria-hidden="true" />
-                      <span>{pl ? "Badanie" : "Report"}</span>
+                      <span>{pl ? "Dodaj dokument" : "Add document"}</span>
                     </Link>
                   )}
                 </div>

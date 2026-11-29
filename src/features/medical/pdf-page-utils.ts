@@ -1,6 +1,6 @@
 import { PDFDocument } from "pdf-lib";
 
-export const MAX_DISCHARGE_PAGES = 10;
+import { MAX_DISCHARGE_PAGES } from "../../../supabase/functions/_shared/pdf-limits.mjs";
 
 export interface PdfInfo {
   pageCount: number;
@@ -129,7 +129,7 @@ export async function slicePdfPages(
 /**
  * Wyodrębnia dowolny zbiór wybranych pojedynczych stron (indeksy 1-based).
  * Strony są sortowane rosnąco i deduplikowane.
- * Maksymalna dozwolona liczba stron to MAX_DISCHARGE_PAGES (10).
+ * Maksymalna dozwolona liczba stron to MAX_DISCHARGE_PAGES.
  */
 export async function sliceSelectedPdfPages(
   file: File,

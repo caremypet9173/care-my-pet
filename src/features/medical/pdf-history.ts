@@ -5,6 +5,8 @@
  * i ułatwiając import kolejnych partii dokumentu.
  */
 
+import { MAX_DISCHARGE_PAGES } from "../../../supabase/functions/_shared/pdf-limits.mjs";
+
 export interface ImportedRange {
   start: number;
   end: number;
@@ -124,7 +126,7 @@ export function recordPdfImportPages(
 export function getSuggestedNextPages(
   totalPages: number,
   history: ImportedPdfHistory | null,
-  maxPages = 10,
+  maxPages = MAX_DISCHARGE_PAGES,
 ): { pages: number[]; hasUnimported: boolean } {
   if (totalPages <= 0) {
     return { pages: [], hasUnimported: false };
@@ -155,7 +157,7 @@ export function getSuggestedNextPages(
 export function getSuggestedNextRange(
   totalPages: number,
   history: ImportedPdfHistory | null,
-  maxPages = 10,
+  maxPages = MAX_DISCHARGE_PAGES,
 ): { start: number; end: number; hasUnimported: boolean } {
   if (totalPages <= 0) {
     return { start: 1, end: 1, hasUnimported: false };

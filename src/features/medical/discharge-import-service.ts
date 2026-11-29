@@ -128,8 +128,8 @@ export async function extractClinicalDischarge(
       message =
         details?.message ||
         (pl
-          ? "Plik ma zbyt wiele stron. Maksymalny dopuszczalny limit pojedynczej analizy to 10 stron. Wybierz zakres stron w oknie importu."
-          : "The file has too many pages. The maximum limit for a single analysis is 10 pages. Select a page range in the import dialog.");
+          ? "Plik ma zbyt wiele stron. Maksymalny dopuszczalny limit pojedynczej analizy to 20 stron. Wybierz strony do odczytu."
+          : "The file has too many pages. The maximum limit for a single analysis is 20 pages. Select pages to read.");
     } else if (errCode === "ai_unavailable") {
       message = pl
         ? "Usługa analizy AI jest chwilowo niedostępna. Spróbuj ponownie za chwilę."

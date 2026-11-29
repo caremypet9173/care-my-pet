@@ -64,7 +64,7 @@ test('slicePdfPages cuts sub-range of pages', async () => {
 test('slicePdfPages rejects ranges exceeding MAX_DISCHARGE_PAGES or bounds', async () => {
   const pdfFile = await createSamplePdf(15);
   await assert.rejects(
-    () => slicePdfPages(pdfFile, 1, 12),
+    () => slicePdfPages(pdfFile, 1, 21),
     /Maksymalny dopuszczalny limit/
   );
   await assert.rejects(
@@ -90,21 +90,21 @@ test('sliceSelectedPdfPages extracts arbitrary non-contiguous pages', async () =
   assert.equal(sliced.name, 'sample_wybrane_2_5_8_12.pdf');
 });
 
-test('sliceSelectedPdfPages returns original file when all pages selected and <= 10', async () => {
-  const pdfFile = await createSamplePdf(6);
-  const sliced = await sliceSelectedPdfPages(pdfFile, [1, 2, 3, 4, 5, 6]);
+test('sliceSelectedPdfPages returns original file when all 20 pages selected', async () => {
+  const pdfFile = await createSamplePdf(20);
+  const sliced = await sliceSelectedPdfPages(pdfFile, Array.from({ length: 20 }, (_, i) => i + 1));
   assert.equal(sliced, pdfFile);
 });
 
-test('sliceSelectedPdfPages rejects empty, out-of-bounds, or > 10 pages', async () => {
+test('sliceSelectedPdfPages rejects empty, out-of-bounds, or > 20 pages', async () => {
   const pdfFile = await createSamplePdf(15);
   await assert.rejects(
     () => sliceSelectedPdfPages(pdfFile, []),
     /Wybierz przynajmniej jedną stronę/
   );
   await assert.rejects(
-    () => sliceSelectedPdfPages(pdfFile, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]),
-    /Maksymalny dopuszczalny limit to 10 stron/
+    () => sliceSelectedPdfPages(pdfFile, Array.from({ length: 21 }, (_, i) => i + 1)),
+    /Maksymalny dopuszczalny limit to 20 stron/
   );
   await assert.rejects(
     () => sliceSelectedPdfPages(pdfFile, [1, 20]),

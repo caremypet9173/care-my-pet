@@ -11,10 +11,7 @@ import {
   IconCheck,
   IconChevronDown,
   IconChevronUp,
-  IconFileText,
   IconFlask,
-  IconHistory,
-  IconInfoCircle,
   IconPill,
   IconScale,
   IconSparkles,
@@ -41,14 +38,13 @@ import type { PdfInfo } from "./pdf-page-utils";
 import { DischargePdfPageViewer } from "./discharge-pdf-page-viewer";
 import "@/styles/discharge-import.css";
 
-const MAX_DISCHARGE_PAGES = 10;
+import { MAX_DISCHARGE_PAGES } from "../../../supabase/functions/_shared/pdf-limits.mjs";
 
-interface DischargeImportDialogProps {
+interface DischargeImportProps {
   pet: Pick<Pet, "id" | "imie"> & { gospodarstwo_id?: string };
   householdId?: string;
-  open: boolean;
+  initialFile?: File | null;
   onClose: () => void;
-  onSuccess?: () => void;
 }
 
 type TabKey = "labs" | "events" | "weights" | "meds";
@@ -57,32 +53,33 @@ type ImportStep = "upload" | "configure" | "analyzing" | "review" | "success";
 function formatPagesSummary(pages: number[], pl: boolean): string {
   if (!pages || pages.length === 0) return pl ? "brak" : "none";
   if (pages.length === 1) return pl ? `strona ${pages[0]}` : `page ${pages[0]}`;
-  const isContinuous = pages.every((p, idx) => idx === 0 || p === pages[idx - 1] + 1);
-  if (isContinuous) {
-    return pl
-      ? `strony ${pages[0]}–${pages[pages.length - 1]}`
-      : `pages ${pages[0]}–${pages[pages.length - 1]}`;
+  const ranges: string[] = [];
+  let start = pages[0];
+  for (let i = 0; i < pages.length; i++) {
+    const end = pages[i];
+    if (pages[i + 1] === end + 1) continue;
+    ranges.push(start === end ? String(start) : `${start}–${end}`);
+    start = pages[i + 1];
   }
-  return pl ? `strony ${pages.join(", ")}` : `pages ${pages.join(", ")}`;
+  return `${pl ? "strony" : "pages"} ${ranges.join(", ")}`;
 }
 
 function formatPagesCount(count: number, pl: boolean, accusative = false): string {
   if (!pl) return count === 1 ? "page" : "pages";
   if (count === 1) return accusative ? "stronę" : "strona";
-  if (count < 5) return "strony";
+  if (count % 10 >= 2 && count % 10 <= 4 && !(count % 100 >= 12 && count % 100 <= 14)) return "strony";
   return "stron";
 }
 
-export function DischargeImportDialog({
+export function DischargeImport({
   pet,
   householdId,
-  open,
+  initialFile,
   onClose,
-  onSuccess,
-}: DischargeImportDialogProps) {
+}: DischargeImportProps) {
   const locale: "pl" | "en" = useLocale() === "en" ? "en" : "pl";
   const pl = locale === "pl";
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [preview, setPreview] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const titleId = useId();
 
@@ -93,7 +90,7 @@ export function DischargeImportDialog({
   const [pdfHistory, setPdfHistory] = useState<ImportedPdfHistory | null>(null);
 
   const [selectedPages, setSelectedPages] = useState<number[]>([]);
-  const [scrollToPageTarget, setScrollToPageTarget] = useState<number | null>(null);
+  const [page, setPage] = useState(1);
   const [activePagesInfo, setActivePagesInfo] = useState<{
     pages: number[];
     total: number;
@@ -107,7 +104,7 @@ export function DischargeImportDialog({
   const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
 
   const [isDragging, setIsDragging] = useState(false);
-  const [isInspecting, setIsInspecting] = useState(false);
+  const [isInspecting, setIsInspecting] = useState(Boolean(initialFile));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveResult, setSaveResult] = useState<{
@@ -153,44 +150,46 @@ export function DischargeImportDialog({
     }
   }, [pet.id, petDetails.imie, petDetails.gospodarstwo_id]);
 
-  // Sync open state with HTML dialog element
+  const [fileToInspect, setFileToInspect] = useState(initialFile);
+
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
+    if (!fileToInspect) return;
+    let active = true;
+    const selectedFile = fileToInspect;
+    Promise.all([
+      import("./pdf-page-utils").then(({ inspectPdf }) => inspectPdf(selectedFile)),
+      computeFileSha256(selectedFile),
+    ]).then(([info, computedHash]) => {
+      if (!active) return;
+      setPreview(false);
+      setRawFile(selectedFile);
+      setPdfInfo(info);
+      setRawSha256(computedHash);
 
-    if (open) {
-      if (!dialog.open) {
-        dialog.showModal();
+      const history = getPdfImportHistory(pet.id, computedHash);
+      setPdfHistory(history);
+
+      const suggested = getSuggestedNextPages(info.pageCount, history, MAX_DISCHARGE_PAGES);
+      setSelectedPages(suggested.pages);
+      if (suggested.pages.length > 0) {
+        setPage(suggested.pages[0]);
+      } else {
+        setPage(1);
       }
-    } else {
-      if (dialog.open) {
-        dialog.close();
-      }
-    }
-  }, [open]);
 
-  function handleReset() {
-    setStep("upload");
-    setRawFile(null);
-    setPdfInfo(null);
-    setRawSha256("");
-    setPdfHistory(null);
-    setSelectedPages([]);
-    setScrollToPageTarget(null);
-    setFile(null);
-    setSha256("");
-    setDischarge(null);
-    setActivePagesInfo(null);
-    setError(null);
-    setSaveResult(null);
-  }
+      setStep("configure");
+    }).catch((err: unknown) => {
+      if (!active) return;
+      setError(err instanceof Error ? err.message : (pl ? "Nie udało się odczytać pliku PDF." : "Could not read the PDF."));
+      setStep("upload");
+    }).finally(() => {
+      if (active) setIsInspecting(false);
+    });
+    return () => { active = false; };
+  }, [fileToInspect, pet.id, pl]);
 
-  function handleCloseDialog() {
-    handleReset();
-    onClose();
-  }
-
-  async function handleFileProcess(selectedFile: File) {
+  function handleFileProcess(selectedFile: File) {
+    if (isInspecting) return;
     if (selectedFile.type !== "application/pdf") {
       setError(
         pl
@@ -211,39 +210,7 @@ export function DischargeImportDialog({
     setError(null);
     setIsInspecting(true);
 
-    try {
-      const { inspectPdf } = await import("./pdf-page-utils");
-      const [info, computedHash] = await Promise.all([
-        inspectPdf(selectedFile),
-        computeFileSha256(selectedFile),
-      ]);
-
-      setRawFile(selectedFile);
-      setPdfInfo(info);
-      setRawSha256(computedHash);
-
-      const history = getPdfImportHistory(pet.id, computedHash);
-      setPdfHistory(history);
-
-      const suggested = getSuggestedNextPages(info.pageCount, history, MAX_DISCHARGE_PAGES);
-      setSelectedPages(suggested.pages);
-      if (suggested.pages.length > 0) {
-        setScrollToPageTarget(suggested.pages[0]);
-      }
-
-      setStep("configure");
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setError(
-        msg ||
-          (pl
-            ? "Nie udało się odczytać struktury pliku PDF. Upewnij się, że plik nie jest uszkodzony."
-            : "Could not read the PDF file structure. Make sure the file is not corrupted."),
-      );
-      setStep("upload");
-    } finally {
-      setIsInspecting(false);
-    }
+    setFileToInspect(selectedFile);
   }
 
   function handleDrop(e: DragEvent<HTMLDivElement>) {
@@ -273,37 +240,6 @@ export function DischargeImportDialog({
       }
       return [...prev, pageNumber].sort((a, b) => a - b);
     });
-  }
-
-  function handlePillClick(pageNumber: number) {
-    handleTogglePage(pageNumber);
-    setScrollToPageTarget(pageNumber);
-  }
-
-  function handleSelectFirstPages(count = MAX_DISCHARGE_PAGES) {
-    if (!pdfInfo) return;
-    setError(null);
-    const limit = Math.min(count, pdfInfo.pageCount);
-    const pages: number[] = [];
-    for (let p = 1; p <= limit; p++) pages.push(p);
-    setSelectedPages(pages);
-    setScrollToPageTarget(1);
-  }
-
-  function handleSelectUnimportedPages() {
-    if (!pdfInfo) return;
-    setError(null);
-    const history = getPdfImportHistory(pet.id, rawSha256);
-    const suggested = getSuggestedNextPages(pdfInfo.pageCount, history, MAX_DISCHARGE_PAGES);
-    setSelectedPages(suggested.pages);
-    if (suggested.pages.length > 0) {
-      setScrollToPageTarget(suggested.pages[0]);
-    }
-  }
-
-  function handleClearSelection() {
-    setError(null);
-    setSelectedPages([]);
   }
 
   async function handleStartExtraction() {
@@ -363,9 +299,11 @@ export function DischargeImportDialog({
     const suggested = getSuggestedNextPages(pdfInfo.pageCount, history, MAX_DISCHARGE_PAGES);
     setSelectedPages(suggested.pages);
     if (suggested.pages.length > 0) {
-      setScrollToPageTarget(suggested.pages[0]);
+      setPage(suggested.pages[0]);
     }
 
+    setPreview(false);
+    setActiveTab("labs");
     setDischarge(null);
     setSaveResult(null);
     setFile(null);
@@ -473,7 +411,6 @@ export function DischargeImportDialog({
       setSaveResult(res);
       setStep("success");
       trackFlow("discharge_import_complete");
-      onSuccess?.();
     } catch (err) {
       trackFlow("discharge_import_error", { stage: "commit" });
       const msg = err instanceof Error ? err.message : String(err);
@@ -512,6 +449,8 @@ export function DischargeImportDialog({
 
   const importedSet = new Set(pdfHistory?.allImportedPages || []);
   const selectedSet = new Set(selectedPages);
+  const pendingPages = Array.from({ length: pdfInfo?.pageCount ?? 0 }, (_, i) => i + 1)
+    .filter(n => !selectedSet.has(n) && !importedSet.has(n));
   const totalPagesCount = pdfInfo?.pageCount || 0;
   const remainingPagesCount = Math.max(0, totalPagesCount - importedSet.size);
   const hasRemainingUnimportedPages = totalPagesCount > 0 && remainingPagesCount > 0;
@@ -521,41 +460,19 @@ export function DischargeImportDialog({
     !hasRemainingUnimportedPages;
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="discharge-dialog"
-      aria-labelledby={titleId}
-      onCancel={(e) => {
-        if (saving || step === "analyzing") {
-          e.preventDefault();
-        } else {
-          handleCloseDialog();
-        }
-      }}
-    >
-      <div className="discharge-dialog-container">
-        {/* Header */}
+    <section className="discharge-page" aria-labelledby={titleId}>
+      <div className="discharge-page-inner" key={step}>
         <header className="discharge-dialog-header">
-          <div className="discharge-header-content">
-            <span className="discharge-badge-ai">
-              <IconSparkles size={14} aria-hidden="true" />
-              <span>Gemini 3.5 Flash</span>
-            </span>
-            <h2 id={titleId} className="discharge-dialog-title">
-              {pl
-                ? "Inteligentny Importer Wypisów z Lecznicy"
-                : "Smart Clinic Discharge Importer"}
-            </h2>
-            <p className="discharge-dialog-subtitle">
-              {pl
-                ? "Rozpoznaj i podziel wielostronicowy wyciąg leczenia na badania, wizyty i wagę pupila."
-                : "Recognize and split a multi-page medical discharge into lab tests, visits, and pet weight."}
-            </p>
+          <div>
+            <h1 id={titleId} className="discharge-dialog-title">
+              {step === "review" ? (pl ? "Sprawdź odczytane wpisy" : "Review entries") : (pl ? "Import wypisu" : "Import discharge")}
+            </h1>
+            <p className="discharge-dialog-subtitle">{pet.imie}</p>
           </div>
           <button
             type="button"
             className="discharge-close-btn"
-            onClick={handleCloseDialog}
+            onClick={onClose}
             disabled={saving || step === "analyzing"}
             aria-label={pl ? "Zamknij" : "Close"}
           >
@@ -582,11 +499,13 @@ export function DischargeImportDialog({
               }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={handleDrop}
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => { if (!isInspecting) fileInputRef.current?.click(); }}
             >
               <input
                 ref={fileInputRef}
                 type="file"
+                disabled={isInspecting}
+                aria-label={pl ? "Wybierz wypis PDF" : "Choose discharge PDF"}
                 accept="application/pdf"
                 className="sr-only"
                 onChange={(e) => {
@@ -632,431 +551,41 @@ export function DischargeImportDialog({
 
         {/* Krok 1.5: Konfiguracja i wybór stron (Configure Step) */}
         {step === "configure" && pdfInfo && rawFile && (
-          <div className="discharge-configure-step">
-            <div className="discharge-configure-grid">
-              {/* Kolumna 1: Interaktywny podgląd stron PDF */}
-              <div className="discharge-preview-col">
-                <DischargePdfPageViewer
-                  file={rawFile}
-                  totalPages={pdfInfo.pageCount}
-                  selectedPages={selectedPages}
-                  importedPages={pdfHistory?.allImportedPages || []}
-                  onTogglePage={isAllPagesAlreadyImported ? () => {} : handleTogglePage}
-                  activeScrollToPage={scrollToPageTarget}
-                  readOnly={isAllPagesAlreadyImported}
-                />
+          <>
+            <div className="discharge-configuration">
+              <p className="discharge-filename"><strong>{rawFile.name}</strong> · {pdfInfo.pageCount} {formatPagesCount(pdfInfo.pageCount, pl)}</p>
+              <div className="discharge-view-switch" role="group" aria-label={pl ? "Widok dokumentu" : "Document view"}>
+                <Button variant={preview ? "ghost" : "secondary"} aria-pressed={!preview} onClick={() => setPreview(false)}>{pl ? "Podsumowanie" : "Summary"}</Button>
+                <Button variant={preview ? "secondary" : "ghost"} aria-pressed={preview} onClick={() => setPreview(true)}>{pl ? "Podgląd" : "Preview"}</Button>
               </div>
-
-              {/* Kolumna 2: Sterowanie, historia i wybór stron */}
-              <div className="discharge-controls-col">
-                {/* Karta pliku */}
-                <div className="discharge-file-card">
-                  <div className="discharge-file-icon">
-                    <IconFileText size={24} aria-hidden="true" />
-                  </div>
-                  <div className="discharge-file-details">
-                    <span className="discharge-file-name" title={pdfInfo.name}>
-                      {pdfInfo.name}
-                    </span>
-                    <div className="discharge-file-meta">
-                      <span>{(pdfInfo.byteSize / (1024 * 1024)).toFixed(1)} MB</span>
-                      <span>•</span>
-                      <span
-                        className={`discharge-pages-badge${
-                          pdfInfo.pageCount > MAX_DISCHARGE_PAGES ? " is-warning" : ""
-                        }`}
-                      >
-                        📄 {pdfInfo.pageCount} {formatPagesCount(pdfInfo.pageCount, pl)}
-                      </span>
-                    </div>
-                  </div>
+              {preview ? <>
+                <div className="discharge-page-nav">
+                  <Button variant="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>{pl ? "Poprzednia" : "Previous"}</Button>
+                  <span>{page} / {pdfInfo.pageCount}</span>
+                  <Button variant="secondary" disabled={page === pdfInfo.pageCount} onClick={() => setPage(page + 1)}>{pl ? "Następna" : "Next"}</Button>
                 </div>
-
-                {isAllPagesAlreadyImported ? (
-                  <div className="discharge-duplicate-card" role="alert">
-                    <div className="discharge-duplicate-header">
-                      <div className="discharge-duplicate-icon">
-                        <IconCheck size={28} aria-hidden="true" />
-                      </div>
-                      <div>
-                        <h3>
-                          {pl
-                            ? "Ten dokument jest już w kartotece"
-                            : "This document is already in the profile"}
-                        </h3>
-                        <p className="discharge-duplicate-file">
-                          {pl ? (
-                            <>
-                              Wszystkie <strong>{pdfInfo.pageCount} stron</strong> tego pliku zostały już pomyślnie zaimportowane.
-                            </>
-                          ) : (
-                            <>
-                              All <strong>{pdfInfo.pageCount} pages</strong> of this file have already been imported.
-                            </>
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="discharge-duplicate-body">
-                      <p>
-                        {pl
-                          ? "Wszystkie badania laboratoryjne, wizyty lekarskie i pomiary wagi z tego wypisu znajdują się w kartotece pupila."
-                          : "All lab tests, clinic visits, and weight logs from this discharge are already saved in the pet's record."}
-                      </p>
-                      <p className="discharge-duplicate-hint">
-                        {pl
-                          ? "Nie ma potrzeby ponownego odczytu ani dodawania tego samego dokumentu."
-                          : "There is no need to scan or upload the same document again."}
-                      </p>
-                    </div>
-                    <div className="discharge-duplicate-actions">
-                      <Button
-                        type="button"
-                        variant="primary"
-                        onClick={handleCloseDialog}
-                      >
-                        {pl ? "Przejdź do kartoteki pupila" : "Go to pet profile"}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() => {
-                          setStep("upload");
-                          setRawFile(null);
-                          setPdfInfo(null);
-                          setSelectedPages([]);
-                        }}
-                      >
-                        {pl ? "Wybierz inny plik" : "Choose another file"}
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    {/* Ostrzeżenie i szczegółowa instrukcja dla opiekuna gdy > 10 stron */}
-                    {pdfInfo.pageCount > MAX_DISCHARGE_PAGES ? (
-                      <div className="discharge-oversize-guide">
-                        <div className="discharge-guide-header">
-                          <IconAlertTriangle
-                            size={24}
-                            className="text-amber-800 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <div>
-                            <h4>
-                              {pl
-                                ? `Dokument ma ${pdfInfo.pageCount} stron — wybierz pojedyncze strony do analizy`
-                                : `Document has ${pdfInfo.pageCount} pages — select pages to analyze`}
-                            </h4>
-                            <p>
-                              {pl ? (
-                                <>
-                                  Ze względu na limity wielkości odpowiedzi modeli AI oraz ochronę ciągłości badań,
-                                  jednorazowo analizujemy maksymalnie{" "}
-                                  <strong>{MAX_DISCHARGE_PAGES} stron</strong>. Przewijaj podgląd po lewej i
-                                  wybierz strony, które chcesz przetworzyć.
-                                </>
-                              ) : (
-                                <>
-                                  To stay within AI response limits and preserve test continuity,
-                                  we analyze up to <strong>{MAX_DISCHARGE_PAGES} pages</strong> per batch.
-                                  Scroll the preview on the left and select the pages to process.
-                                </>
-                              )}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="discharge-guide-steps">
-                          <div className="discharge-step-item">
-                            <span className="discharge-step-number">1</span>
-                            <div>
-                              <strong>
-                                {pl
-                                  ? "Przeglądaj treść na scrollowanym podglądzie"
-                                  : "Browse pages in the scrollable preview"}
-                              </strong>
-                              <p>
-                                {pl
-                                  ? "Kliknij bezpośrednio w kartę strony lub jej pole wyboru po lewej stronie, aby dodać ją do analizy."
-                                  : "Click directly on a page card or its checkbox on the left to add it to the analysis."}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="discharge-step-item">
-                            <span className="discharge-step-number">2</span>
-                            <div>
-                              <strong>
-                                {pl
-                                  ? "Zaimportuj pozostałe strony w kolejnej turze"
-                                  : "Import remaining pages in the next batch"}
-                              </strong>
-                              <p>
-                                {pl
-                                  ? "Po zapisaniu możesz wybrać ten sam plik ponownie – aplikacja pamięta, które strony już dodano do kartoteki."
-                                  : "After saving, you can import the remaining pages — the app remembers which pages were already added."}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="discharge-guide-tip">
-                          <IconInfoCircle size={16} aria-hidden="true" />
-                          <span>
-                            {pl ? (
-                              <>
-                                <strong>Wskazówka:</strong> Sprawdź na podglądzie, gdzie kończą się poszczególne
-                                badania. Zaznaczaj pełne wizyty, aby uniknąć ucięcia wyników badań w połowie.
-                              </>
-                            ) : (
-                              <>
-                                <strong>Tip:</strong> Check the preview to see where each test ends.
-                                Select complete visits to avoid cutting lab results in half.
-                              </>
-                            )}
-                          </span>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="discharge-limit-notice">
-                        <IconCheck size={20} className="text-emerald-700 shrink-0" aria-hidden="true" />
-                        <div>
-                          <strong>
-                            {pl ? "Dokument mieści się w limicie" : "Document is within the limit"}
-                          </strong>
-                          <p>
-                            {pl
-                              ? `Plik ma ${pdfInfo.pageCount} ${formatPagesCount(pdfInfo.pageCount, true)} (mieści się w limicie ${MAX_DISCHARGE_PAGES} stron). Wszystkie strony zostały domyślnie zaznaczone, ale możesz dostosować wybór.`
-                              : `The file has ${pdfInfo.pageCount} ${formatPagesCount(pdfInfo.pageCount, false)} (within the ${MAX_DISCHARGE_PAGES}-page limit). All pages are selected by default, and you can adjust the selection.`}
-                          </p>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Sekcja historii wcześniejszych importów tego pliku (gdy plik jest zaimportowany częściowo) */}
-                    {pdfHistory && pdfHistory.allImportedPages.length > 0 && (
-                      <div className="discharge-history-card">
-                        <div className="discharge-history-header">
-                          <IconHistory
-                            size={18}
-                            className="text-emerald-700 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <div className="discharge-history-content">
-                            <strong>
-                              {pl
-                                ? "Wcześniej zaimportowano już strony z tego pliku:"
-                                : "Previously imported pages from this file:"}
-                            </strong>
-                            <div className="discharge-history-ranges">
-                              <span className="discharge-history-tag">
-                                ✓ {formatPagesSummary(pdfHistory.allImportedPages, pl)}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                        {hasRemainingUnimportedPages && (
-                          <button
-                            type="button"
-                            className="discharge-suggested-btn"
-                            onClick={handleSelectUnimportedPages}
-                          >
-                            <span>
-                              {pl
-                                ? `Zaznacz kolejne niezaimportowane strony (do ${MAX_DISCHARGE_PAGES} stron)`
-                                : `Select next unimported pages (up to ${MAX_DISCHARGE_PAGES} pages)`}
-                            </span>
-                            <IconArrowRight size={14} aria-hidden="true" />
-                          </button>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Interaktywny selektor stron */}
-                    <div className="discharge-range-selector-box">
-                      <div className="discharge-selector-header">
-                        <div className="discharge-selector-title-wrap">
-                          <h4>{pl ? "Wybierz strony do analizy:" : "Select pages to analyze:"}</h4>
-                          <span
-                            className={`discharge-counter-chip${
-                              selectedPages.length === 0
-                                ? " is-empty"
-                                : selectedPages.length === MAX_DISCHARGE_PAGES
-                                  ? " is-limit"
-                                  : " is-active"
-                            }`}
-                          >
-                            {pl
-                              ? `${selectedPages.length} z ${MAX_DISCHARGE_PAGES} stron`
-                              : `${selectedPages.length} of ${MAX_DISCHARGE_PAGES} pages`}
-                          </span>
-                        </div>
-
-                        <div className="discharge-quick-presets">
-                          {pdfInfo.pageCount <= MAX_DISCHARGE_PAGES ? (
-                            <button
-                              type="button"
-                              className="discharge-preset-pill"
-                              onClick={() => handleSelectFirstPages(pdfInfo.pageCount)}
-                            >
-                              {pl
-                                ? `Wszystkie strony (1–${pdfInfo.pageCount})`
-                                : `All pages (1–${pdfInfo.pageCount})`}
-                            </button>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                className="discharge-preset-pill"
-                                onClick={() => handleSelectFirstPages(MAX_DISCHARGE_PAGES)}
-                              >
-                                {pl ? "Pierwsze 10 (str. 1–10)" : "First 10 (p. 1–10)"}
-                              </button>
-                              {hasRemainingUnimportedPages && (
-                                <button
-                                  type="button"
-                                  className="discharge-preset-pill is-suggested"
-                                  onClick={handleSelectUnimportedPages}
-                                >
-                                  {pl
-                                    ? `Niezaimportowane (${remainingPagesCount})`
-                                    : `Unimported (${remainingPagesCount})`}
-                                </button>
-                              )}
-                            </>
-                          )}
-                          {selectedPages.length > 0 && (
-                            <button
-                              type="button"
-                              className="discharge-preset-pill"
-                              onClick={handleClearSelection}
-                            >
-                              {pl ? "Wyczyść" : "Clear"}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Wizualna siatka guzików stron */}
-                      <div
-                        className="discharge-page-strip"
-                        role="group"
-                        aria-label={
-                          pl
-                            ? "Kafelki wyboru pojedynczych stron"
-                            : "Individual page selection buttons"
-                        }
-                      >
-                        {Array.from({ length: pdfInfo.pageCount }, (_, i) => i + 1).map((pNum) => {
-                          const isImported = importedSet.has(pNum);
-                          const isSelected = selectedSet.has(pNum);
-                          return (
-                            <button
-                              key={pNum}
-                              type="button"
-                              className={`discharge-page-pill${isImported ? " is-imported" : ""}${
-                                isSelected ? " is-selected" : ""
-                              }`}
-                              onClick={() => handlePillClick(pNum)}
-                              title={
-                                pl
-                                  ? `Strona ${pNum}${
-                                      isSelected ? " (zaznaczona do analizy)" : ""
-                                    }${isImported ? " [wcześniej zaimportowana]" : ""}`
-                                  : `Page ${pNum}${
-                                      isSelected ? " (selected for analysis)" : ""
-                                    }${isImported ? " [previously imported]" : ""}`
-                              }
-                            >
-                              <span>{pNum}</span>
-                              {isSelected && <IconCheck size={11} aria-hidden="true" />}
-                              {!isSelected && isImported && (
-                                <IconHistory size={10} aria-hidden="true" />
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      <div className="discharge-strip-legend">
-                        <span>
-                          <span className="discharge-legend-dot is-selected" />{" "}
-                          {pl
-                            ? `Wybrana do analizy (maks. ${MAX_DISCHARGE_PAGES})`
-                            : `Selected for analysis (max ${MAX_DISCHARGE_PAGES})`}
-                        </span>
-                        <span>
-                          <span className="discharge-legend-dot is-imported" />{" "}
-                          {pl ? "Wcześniej zaimportowana" : "Previously imported"}
-                        </span>
-                        <span>
-                          <span className="discharge-legend-dot" />{" "}
-                          {pl ? "Dostępna" : "Available"}
-                        </span>
-                      </div>
-
-                      {/* Podsumowanie zaznaczonych stron */}
-                      <div className="discharge-selection-summary-text">
-                        {selectedPages.length > 0 ? (
-                          <span>
-                            {pl ? (
-                              <>
-                                ✓ Wybrano do analizy ({selectedPages.length}{" "}
-                                {formatPagesCount(selectedPages.length, true, true)}):{" "}
-                                <strong>{formatPagesSummary(selectedPages, true)}</strong>. Klikaj strony na podglądzie po lewej lub guziki powyżej, aby zmienić wybór.
-                              </>
-                            ) : (
-                              <>
-                                ✓ Selected for analysis ({selectedPages.length}{" "}
-                                {formatPagesCount(selectedPages.length, false)}):{" "}
-                                <strong>{formatPagesSummary(selectedPages, false)}</strong>. Click pages in the preview on the left or the buttons above to adjust.
-                              </>
-                            )}
-                          </span>
-                        ) : (
-                          <span className="text-amber-800">
-                            {pl
-                              ? "Nie wybrano żadnej strony. Kliknij stronę na podglądzie po lewej lub guzik z numerem strony, aby zaznaczyć ją do analizy."
-                              : "No pages selected. Click a page in the preview on the left or a page number button to select it."}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
+                <label className="discharge-include"><input type="checkbox" checked={selectedSet.has(page)} disabled={isAllPagesAlreadyImported} onChange={() => handleTogglePage(page)} />
+                  {pl ? "Uwzględnij tę stronę" : "Include this page"}
+                  {importedSet.has(page) && (pl ? " · już zaimportowana" : " · already imported")}
+                </label>
+                <DischargePdfPageViewer file={rawFile} page={page} />
+              </> : <>
+                {isAllPagesAlreadyImported ? <h2>{pl ? "Ten dokument jest już w kartotece" : "This document has already been imported"}</h2> : <>
+                  <h2>{selectedPages.length === pdfInfo.pageCount
+                    ? (pl ? `Wybrano cały wypis · ${selectedPages.length} z ${pdfInfo.pageCount} stron` : `Entire discharge selected · ${selectedPages.length} of ${pdfInfo.pageCount} pages`)
+                    : (pl ? `Wybrano: ${formatPagesSummary(selectedPages, true)} z ${pdfInfo.pageCount}` : `Selected: ${formatPagesSummary(selectedPages, false)} of ${pdfInfo.pageCount}`)}</h2>
+                  {pendingPages.length > 0 && <p>{pl ? "Do kolejnej tury: " : "For a later batch: "}{formatPagesSummary(pendingPages, pl)}.</p>}
+                  <Button variant="secondary" onClick={() => setPreview(true)}>{pl ? "Zmień wybór stron" : "Change page selection"}</Button>
+                </>}
+                <Button variant="ghost" onClick={() => { setError(null); setFileToInspect(null); setStep("upload"); }}>{pl ? "Wybierz inny plik" : "Choose another file"}</Button>
+              </>}
             </div>
-
-            {/* Stopka konfiguracji (ukryta gdy dokument jest już w całości zaimportowany) */}
-            {!isAllPagesAlreadyImported && (
-              <div className="discharge-configure-footer">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => {
-                    setStep("upload");
-                    setRawFile(null);
-                    setPdfInfo(null);
-                  }}
-                >
-                  {pl ? "Wybierz inny plik" : "Choose another file"}
-                </Button>
-                <Button
-                  type="button"
-                  variant="primary"
-                  disabled={selectedPages.length === 0 || selectedPages.length > MAX_DISCHARGE_PAGES}
-                  onClick={() => void handleStartExtraction()}
-                >
-                  <IconSparkles size={16} aria-hidden="true" />
-                  <span>
-                    {pl
-                      ? `Rozpocznij analizę (${selectedPages.length} ${formatPagesCount(selectedPages.length, true, true)})`
-                      : `Start analysis (${selectedPages.length} ${formatPagesCount(selectedPages.length, false)})`}
-                  </span>
-                </Button>
-              </div>
-            )}
-          </div>
+            {!isAllPagesAlreadyImported && <footer className="discharge-action-bar">
+              <Button disabled={!selectedPages.length} onClick={() => void handleStartExtraction()}>
+                {pl ? `Odczytaj ${selectedPages.length} ${formatPagesCount(selectedPages.length, true, true)}` : `Read ${selectedPages.length} ${formatPagesCount(selectedPages.length, false)}`}
+              </Button>
+            </footer>}
+          </>
         )}
 
         {/* Krok 2: Analiza AI */}
@@ -1102,6 +631,7 @@ export function DischargeImportDialog({
 
         {/* Krok 3: Weryfikacja i podgląd (Review Wizard) */}
         {step === "review" && discharge && (
+          <>
           <div className="discharge-review-step">
             {/* Ostrzeżenie o ucięciu badania na granicy stron (Boundary Alert) */}
             {discharge.boundary_alert?.has_cut_off_at_end && (
@@ -1114,25 +644,9 @@ export function DischargeImportDialog({
                       : "Warning: a test is cut off at the end of the selected pages!"}
                   </strong>
                   <p>{discharge.boundary_alert.cut_off_description}</p>
-                  <p className="discharge-boundary-tip">
-                    {pl ? (
-                      <>
-                        💡 Wskazówka: Przy kolejnej turze importu zalecamy uwzględnić stronę{" "}
-                        <strong>
-                          {activePagesInfo?.pages[activePagesInfo.pages.length - 1]}
-                        </strong>{" "}
-                        jako stronę początkową nowej partii, aby model scalił to badanie w całości bez brakujących parametrów.
-                      </>
-                    ) : (
-                      <>
-                        💡 Tip: In the next import batch, include page{" "}
-                        <strong>
-                          {activePagesInfo?.pages[activePagesInfo.pages.length - 1]}
-                        </strong>{" "}
-                        as the starting page so the model can merge the full test without missing parameters.
-                      </>
-                    )}
-                  </p>
+                  {activePagesInfo && activePagesInfo.pages.at(-1)! < activePagesInfo.total && <p>
+                    {pl ? "Kolejną turę zacznij od strony " : "Start the next batch at page "}{activePagesInfo.pages.at(-1)}.
+                  </p>}
                 </div>
               </div>
             )}
@@ -1185,7 +699,9 @@ export function DischargeImportDialog({
                 )}
               </div>
               {discharge.summary && (
-                <p className="discharge-summary-text">{discharge.summary}</p>
+                <details><summary>{pl ? "Pokaż opis" : "Show summary"}</summary>
+                  <p className="discharge-summary-text">{discharge.summary}</p>
+                </details>
               )}
             </div>
 
@@ -1657,31 +1173,8 @@ export function DischargeImportDialog({
               )}
             </div>
 
-            {/* Stopka zatwierdzenia */}
-            <footer className="discharge-dialog-footer">
-              <div className="discharge-footer-summary">
-                <span>
-                  {pl ? (
-                    <>
-                      Wybrano do importu: <strong>{totalSelected}</strong> pozycji
-                    </>
-                  ) : (
-                    <>
-                      Selected for import: <strong>{totalSelected}</strong>{" "}
-                      {totalSelected === 1 ? "item" : "items"}
-                    </>
-                  )}
-                </span>
-              </div>
-              <div className="discharge-footer-buttons">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={saving}
-                  onClick={handleCloseDialog}
-                >
-                  {pl ? "Anuluj" : "Cancel"}
-                </Button>
+          </div>
+            <footer className="discharge-action-bar">
                 <Button
                   type="button"
                   variant="primary"
@@ -1693,12 +1186,11 @@ export function DischargeImportDialog({
                       ? "Zapisywanie w kartotece…"
                       : "Saving to profile…"
                     : pl
-                      ? `Zaimportuj (${totalSelected})`
-                      : `Import (${totalSelected})`}
+                      ? `Zapisz wybrane wpisy (${totalSelected})`
+                      : `Save selected entries (${totalSelected})`}
                 </Button>
-              </div>
             </footer>
-          </div>
+          </>
         )}
 
         {/* Krok 4: Sukces */}
@@ -1756,10 +1248,7 @@ export function DischargeImportDialog({
               <Button
                 type="button"
                 variant="primary"
-                onClick={() => {
-                  handleCloseDialog();
-                  window.location.reload();
-                }}
+                onClick={onClose}
               >
                 {pl ? "Przejdź do kartoteki pupila" : "Go to pet profile"}
               </Button>
@@ -1767,6 +1256,6 @@ export function DischargeImportDialog({
           </div>
         )}
       </div>
-    </dialog>
+    </section>
   );
 }

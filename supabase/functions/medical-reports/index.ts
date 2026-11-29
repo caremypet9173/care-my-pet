@@ -1,3 +1,4 @@
+import { MAX_DISCHARGE_PAGES } from '../_shared/pdf-limits.mjs';
 import { createClient } from 'npm:@supabase/supabase-js@2.117.3';
 import { countPdfPages, MAX_PDF_PAGES, UnreadablePdfError } from './pdf-counter.ts';
 import { MAX_FILE, uuid, mimeExtensions, validateReport, fileMatches, classifyDocumentGate } from './validation.mjs';
@@ -882,13 +883,13 @@ Deno.serve(async (req) => {
         }
         throw err;
       }
-      if (pageCount > MAX_PDF_PAGES) {
+      if (pageCount > MAX_DISCHARGE_PAGES) {
         return reply(
           {
             error: 'page_limit_exceeded',
             page_count: pageCount,
-            max_allowed: MAX_PDF_PAGES,
-            message: `Dokument ma ${pageCount} stron. Maksymalny dopuszczalny limit pojedynczej analizy to ${MAX_PDF_PAGES} stron. Wybierz zakres stron w oknie importu.`,
+            max_allowed: MAX_DISCHARGE_PAGES,
+            message: `Dokument ma ${pageCount} stron. Maksymalny dopuszczalny limit pojedynczej analizy to ${MAX_DISCHARGE_PAGES} stron. Wybierz zakres stron do odczytu.`,
           },
           400,
         );

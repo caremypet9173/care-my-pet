@@ -32,6 +32,7 @@ import type {
   ReportDraft,
   TrashedSamePetMatch,
 } from "./types";
+import { MAX_PDF_PAGES } from "../../../supabase/functions/_shared/pdf-limits.mjs";
 import { PdfPreview } from "./pdf-preview";
 import { ReviewParameter } from "./review-parameter";
 import { rangeStatus } from "./comparison";
@@ -60,8 +61,10 @@ const extensions: Record<string, string> = {
 export function ReviewForm({
   pet,
   otherPets = [],
+  onDischarge,
 }: {
   pet: Pet;
+  onDischarge: (file: File) => void;
   otherPets?: Array<{ id: string; imie: string }>;
 }) {
   const locale = useLocale();
@@ -109,6 +112,7 @@ export function ReviewForm({
   const feedback = useRef<HTMLDivElement>(null);
   const duplicateNotice = useRef<HTMLElement>(null);
   const checkingNotice = useRef<HTMLParagraphElement>(null);
+  const [oversizedPages, setOversizedPages] = useState(0);
   const [candidate, setCandidate] = useState<File | null>(null);
   const [notesPreview, setNotesPreview] = useState(false);
   const [aiPreview, setAiPreview] = useState(true);
@@ -265,6 +269,7 @@ export function ReviewForm({
     if (!next || busy || choosing.current) return;
     if (file && !window.confirm(t.resetWarning)) return;
     choosing.current = true;
+    setOversizedPages(0);
     setCandidate(next);
     setBusy("check");
     setDuplicate(null);
@@ -285,6 +290,16 @@ export function ReviewForm({
       if (!extensions[next.type] || !next.size || next.size > maxFile || !valid) {
         setError(t.fileError);
         return;
+      }
+      if (next.type === "application/pdf") {
+        const { inspectPdf } = await import("./pdf-page-utils");
+        const info = await inspectPdf(next).catch(() => null);
+        if (info && info.pageCount > MAX_PDF_PAGES) {
+          setOversizedPages(info.pageCount);
+          setError(pl ? `Ten PDF ma ${info.pageCount} stron. Limit pojedynczego badania to ${MAX_PDF_PAGES}.`
+            : `This PDF has ${info.pageCount} pages. The single report limit is ${MAX_PDF_PAGES}.`);
+          return;
+        }
       }
       const digest = await crypto.subtle.digest("SHA-256", await next.arrayBuffer());
       const sha256 = Array.from(new Uint8Array(digest), (b) =>
@@ -715,7 +730,12 @@ export function ReviewForm({
       {error && error !== t.validation && (
         <div ref={feedback} tabIndex={-1} role="alert" className="medical-error">
           <p>{error}</p>
-          {candidate && (
+          {((candidate && oversizedPages > 0) || (file && error === t.pageLimit)) && <Button
+            onClick={() => { const source = oversizedPages ? candidate : file; if (source) onDischarge(source); }}
+          >
+            {pl ? "Otwórz w importerze wypisów" : "Open in discharge importer"}
+          </Button>}
+          {candidate && !oversizedPages && (
             <Button
               variant="secondary"
               disabled={!!busy}

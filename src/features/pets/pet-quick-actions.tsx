@@ -44,13 +44,6 @@ const HistoryDialog = dynamic(
   () => import("@/features/history/history-dialog").then((m) => m.HistoryDialog),
   { ssr: false },
 );
-const DischargeImportDialog = dynamic(
-  () =>
-    import("@/features/medical/discharge-import-dialog").then(
-      (m) => m.DischargeImportDialog,
-    ),
-  { ssr: false },
-);
 const WeightDialog = dynamic(
   () => import("@/features/weight/weight-dialog").then((m) => m.WeightDialog),
   { ssr: false },
@@ -369,8 +362,12 @@ export function PetQuickAddProvider({
 
   const openAction = useCallback((action: QuickAddAction) => {
     trackAction("quick_add_select", { item: action });
+    if (action === "discharge_import") {
+      router.push(`/${pl ? "pl" : "en"}/app/pets/${pet.id}/results/new?mode=discharge`);
+      return;
+    }
     setActiveDialog(action);
-  }, []);
+  }, [pet.id, pl, router]);
 
   const petOption = [{ id: pet.id, imie: pet.imie }];
 
@@ -404,16 +401,6 @@ export function PetQuickAddProvider({
               pl ? "Otwórz Historię →" : "View History →",
             )
           }
-        />
-      )}
-
-      {activeDialog === "discharge_import" && (
-        <DischargeImportDialog
-          pet={pet}
-          householdId={householdId || pet.gospodarstwo_id}
-          open
-          onClose={() => setActiveDialog(null)}
-          onSuccess={() => router.refresh()}
         />
       )}
 
