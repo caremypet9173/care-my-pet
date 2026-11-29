@@ -53,13 +53,23 @@ function runQuery(sql) {
   return parsed.rows || [];
 }
 
+function parseLocaleFlag(raw) {
+  const normalized = String(raw ?? "").trim().toLowerCase();
+  if (normalized !== "pl" && normalized !== "en") {
+    throw new Error(
+      `Niepoprawna wartość dla --locale: "${raw}" (dozwolone: pl, en)`,
+    );
+  }
+  return normalized;
+}
+
 function parseArgs(rawArgs) {
   const positionals = [];
   const flags = {
     noEmail: false,
     dryRun: false,
     force: false,
-    locale: "pl",
+    locale: null,
   };
 
   for (let i = 0; i < rawArgs.length; i += 1) {
@@ -71,10 +81,10 @@ function parseArgs(rawArgs) {
     } else if (arg === "--force") {
       flags.force = true;
     } else if (arg === "--locale" && i + 1 < rawArgs.length) {
-      flags.locale = rawArgs[i + 1] === "en" ? "en" : "pl";
+      flags.locale = parseLocaleFlag(rawArgs[i + 1]);
       i += 1;
     } else if (arg.startsWith("--locale=")) {
-      flags.locale = arg.slice("--locale=".length) === "en" ? "en" : "pl";
+      flags.locale = parseLocaleFlag(arg.slice("--locale=".length));
     } else if (arg.startsWith("--")) {
       throw new Error(`Nieznana flaga: ${arg}`);
     } else {
@@ -100,7 +110,7 @@ function formatSkipReason(entry) {
 
 async function sendPilotWelcomeEmails(
   emails,
-  { dryRun = false, force = false, locale = "pl" } = {},
+  { dryRun = false, force = false, locale = null } = {},
 ) {
   const secretRows = runQuery(
     `select secret from private.cron_dispatch_secret where id = 1;`,
@@ -115,6 +125,15 @@ async function sendPilotWelcomeEmails(
 
   const projectRef = resolveProjectRef();
   const endpoint = `https://${projectRef}.supabase.co/functions/v1/schedule-notifications`;
+  const requestBody = {
+    action: "pilot_welcome",
+    emails,
+    dry_run: dryRun,
+    force,
+  };
+  if (locale === "pl" || locale === "en") {
+    requestBody.locale = locale;
+  }
 
   const response = await fetch(endpoint, {
     method: "POST",
@@ -122,13 +141,7 @@ async function sendPilotWelcomeEmails(
       "Content-Type": "application/json",
       "x-cron-secret": cronSecret,
     },
-    body: JSON.stringify({
-      action: "pilot_welcome",
-      emails,
-      dry_run: dryRun,
-      force,
-      locale,
-    }),
+    body: JSON.stringify(requestBody),
   });
 
   const payload = await response.json().catch(() => ({}));
@@ -143,15 +156,31 @@ async function sendPilotWelcomeEmails(
 function printWelcomeResult(result) {
   if (result.dry_run) {
     console.log(`\n🧪 Podgląd wysyłki (dry-run, locale=${result.locale}):`);
-    console.log(`- Temat: ${result.subject}`);
-    console.log(`- Link rejestracji: ${result.register_url}`);
-    console.log(
-      `- Do wysłania (${result.would_send?.length ?? 0}): ${
-        result.would_send?.length ? result.would_send.join(", ") : "brak"
-      }`,
-    );
+    if (Array.isArray(result.would_send_details) && result.would_send_details.length > 0) {
+      console.log(`- Do wysłania (${result.would_send_details.length}):`);
+      for (const item of result.would_send_details) {
+        console.log(
+          `  • ${item.email} [${String(item.locale || "pl").toUpperCase()}] — ${item.subject} (${item.register_url})`,
+        );
+      }
+    } else {
+      console.log(`- Temat: ${result.subject}`);
+      console.log(`- Link rejestracji: ${result.register_url}`);
+      console.log(
+        `- Do wysłania (${result.would_send?.length ?? 0}): ${
+          result.would_send?.length ? result.would_send.join(", ") : "brak"
+        }`,
+      );
+    }
   } else {
-    if (result.sent?.length) {
+    if (Array.isArray(result.sent_details) && result.sent_details.length > 0) {
+      console.log(`\n📧 Wysłano e-mail powitalny (${result.sent_details.length}):`);
+      for (const item of result.sent_details) {
+        console.log(
+          `  • ${item.email} [${String(item.locale || "pl").toUpperCase()}] — ${item.subject} (${item.register_url})`,
+        );
+      }
+    } else if (result.sent?.length) {
       console.log(
         `\n📧 Wysłano e-mail powitalny (${result.sent.length}): ${result.sent.join(", ")}`,
       );
@@ -194,7 +223,7 @@ try {
     case "list":
     case "pending": {
       const rows = runQuery(
-        `select id, email, pets_count, status, created_at from public.waitlist order by created_at desc;`,
+        `select id, email, pets_count, locale, status, confirmation_sent_at, created_at from public.waitlist order by created_at desc;`,
       );
       if (rows.length === 0) {
         console.log("Brak zgłoszeń na liście oczekujących.");
@@ -204,7 +233,9 @@ try {
           rows.map((r) => ({
             Email: r.email,
             Pupile: r.pets_count,
+            Język: String(r.locale || "pl").toUpperCase(),
             Status: r.status,
+            Potwierdzenie: r.confirmation_sent_at || "—",
             Zgłoszono: r.created_at,
           })),
         );
@@ -214,7 +245,7 @@ try {
 
     case "whitelist": {
       const rows = runQuery(
-        `select email, notes, created_at, welcome_sent_at from public.pilot_whitelist order by created_at desc;`,
+        `select email, locale, notes, created_at, welcome_sent_at from public.pilot_whitelist order by created_at desc;`,
       );
       if (rows.length === 0) {
         console.log("Biała lista pilotażu jest pusta.");
@@ -223,6 +254,7 @@ try {
         console.table(
           rows.map((r) => ({
             Email: r.email,
+            Język: String(r.locale || "pl").toUpperCase(),
             Notatka: r.notes || "—",
             Dodano: r.created_at,
             "Mail powitalny": r.welcome_sent_at || "—",
@@ -241,17 +273,20 @@ try {
       }
       const targetEmail = arg1.trim().toLowerCase();
       const existing = runQuery(
-        `select id, email, pets_count from public.waitlist where lower(email) = lower(${sqlLiteral(targetEmail)});`,
+        `select id, email, pets_count, locale from public.waitlist where lower(email) = lower(${sqlLiteral(targetEmail)});`,
       );
       const petsCount = existing[0]?.pets_count ?? 1;
+      const candidateLocale =
+        flags.locale ?? (existing[0]?.locale === "en" ? "en" : "pl");
       const note = `Zatwierdzony z listy oczekujących (${petsCount} ${pluralizePetsPl(petsCount)})`;
 
       runQuery(
-        `insert into public.pilot_whitelist (email, notes) values (${sqlLiteral(targetEmail)}, ${sqlLiteral(note)}) on conflict (email) do update set notes = excluded.notes; update public.waitlist set status = 'invited' where lower(email) = lower(${sqlLiteral(targetEmail)});`,
+        `insert into public.pilot_whitelist (email, notes, locale) values (${sqlLiteral(targetEmail)}, ${sqlLiteral(note)}, ${sqlLiteral(candidateLocale)}) on conflict (email) do update set notes = excluded.notes, locale = excluded.locale; update public.waitlist set status = 'invited' where lower(email) = lower(${sqlLiteral(targetEmail)});`,
       );
 
       console.log(`\n✅ Pomyślnie zatwierdzono ${targetEmail} do pilotażu!`);
       console.log(`- Dodano do tabeli pilot_whitelist: "${note}"`);
+      console.log(`- Język wiadomości: ${candidateLocale.toUpperCase()}`);
       console.log(`- Zaktualizowano status w tabeli waitlist na: "invited"`);
 
       if (flags.noEmail) {
@@ -294,11 +329,16 @@ try {
       }
       const targetEmail = arg1.trim().toLowerCase();
       const note = extraArg.trim() || "Dodany ręcznie";
+      const waitlistEntry = runQuery(
+        `select locale from public.waitlist where lower(email) = lower(${sqlLiteral(targetEmail)}) limit 1;`,
+      );
+      const targetLocale =
+        flags.locale ?? (waitlistEntry[0]?.locale === "en" ? "en" : "pl");
       runQuery(
-        `insert into public.pilot_whitelist (email, notes) values (${sqlLiteral(targetEmail)}, ${sqlLiteral(note)}) on conflict (email) do update set notes = excluded.notes;`,
+        `insert into public.pilot_whitelist (email, notes, locale) values (${sqlLiteral(targetEmail)}, ${sqlLiteral(note)}, ${sqlLiteral(targetLocale)}) on conflict (email) do update set notes = excluded.notes, locale = excluded.locale;`,
       );
       console.log(
-        `\n✅ Dodano ${targetEmail} do białej listy pilotażu (notatka: "${note}").`,
+        `\n✅ Dodano ${targetEmail} do białej listy pilotażu (notatka: "${note}", język: ${targetLocale.toUpperCase()}).`,
       );
 
       if (flags.noEmail) {
@@ -372,7 +412,7 @@ Flagi opcjonalne:
   --no-email       - pomiń wysyłkę e-maila powitalnego przy approve/add
   --dry-run        - podgląd wysyłki bez wysyłania SMTP i zapisu welcome_sent_at
   --force          - wyślij ponownie nawet jeśli welcome_sent_at jest już ustawione
-  --locale=pl|en   - język e-maila powitalnego (domyślnie pl)
+  --locale=pl|en   - ręczne nadpisanie języka e-maila powitalnego (domyślnie używa języka wybranego na formularzu zapisu)
 `);
   }
 } catch (err) {

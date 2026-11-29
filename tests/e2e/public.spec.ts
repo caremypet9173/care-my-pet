@@ -173,11 +173,18 @@ test("waitlist modal opens from Hero, submits successfully and closes", async ({
   } else {
     await page.getByRole("button", { name: "3", exact: true }).click();
   }
+  await expect(
+    dialog.getByRole("button", { name: "Polski (PL)" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await dialog.getByRole("button", { name: "English (EN)" }).click();
+  await expect(
+    dialog.getByRole("button", { name: "English (EN)" }),
+  ).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Zapisz mnie na start!" }).click();
 
   await expect(
-    page.getByRole("heading", { name: "Dziękujemy! Jesteś na liście!" }),
+    page.getByRole("heading", { name: "Thank you! You're on the list!" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Super, zamknij okno" }).click();
+  await page.getByRole("button", { name: "Close window" }).click();
   await expect(dialog).toHaveCount(0);
 });

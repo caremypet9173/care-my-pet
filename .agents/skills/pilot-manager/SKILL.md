@@ -15,15 +15,15 @@ node .agents/skills/pilot-manager/scripts/pilot.mjs <komenda> [argumenty] [flagi
 ```
 
 Dostępne komendy:
-* **`list`**: Wyświetla wszystkie zgłoszenia z waitlisty ze statusem (`pending`, `invited`, `rejected`), liczbą pupili i datą zgłoszenia.
-* **`whitelist`**: Wyświetla wszystkich testerów z aktywnym uprawnieniem do rejestracji w pilotażu (`public.pilot_whitelist`) wraz z datą wysłania maila powitalnego (`welcome_sent_at`).
+* **`list`**: Wyświetla wszystkie zgłoszenia z waitlisty ze statusem (`pending`, `invited`, `rejected`), liczbą pupili, wybranym językiem (`PL`/`EN`), datą wysłania potwierdzenia zapisu i datą zgłoszenia.
+* **`whitelist`**: Wyświetla wszystkich testerów z aktywnym uprawnieniem do rejestracji w pilotażu (`public.pilot_whitelist`) wraz z językiem komunikacji i datą wysłania maila powitalnego (`welcome_sent_at`).
 * **`approve <email> [--no-email] [--force] [--locale=pl|en]`**: Zatwierdza kandydata z waitlisty:
-  1. Wstawia adres e-mail do `public.pilot_whitelist` z notatką o liczbie pupili.
+  1. Wstawia adres e-mail do `public.pilot_whitelist` z notatką o liczbie pupili i językiem wybranym w formularzu zapisu (`waitlist.locale`, chyba że nadpisano przez `--locale`).
   2. Zmienia status zgłoszenia w `public.waitlist` na `invited`.
-  3. Domyślnie wysyła e-mail powitalny przez Edge Function `schedule-notifications` (`action: "pilot_welcome"`) i zapisuje `welcome_sent_at` (pomiń flagą `--no-email`).
+  3. Domyślnie wysyła e-mail powitalny przez Edge Function `schedule-notifications` (`action: "pilot_welcome"`) w języku wybranym przez użytkownika i zapisuje `welcome_sent_at` (pomiń flagą `--no-email`).
 * **`reject <email>`**: Oznacza zgłoszenie w `public.waitlist` jako `rejected`.
-* **`add <email> [notatka] [--no-email] [--force] [--locale=pl|en]`**: Bezpośrednio dodaje adres do `public.pilot_whitelist` i domyślnie wysyła e-mail powitalny (pomiń flagą `--no-email`).
-* **`welcome <email1> [email2 ...] [--dry-run] [--force] [--locale=pl|en]`**: Wysyła e-mail powitalny z linkiem rejestracyjnym do wybranych adresów obecnych na `public.pilot_whitelist` (chroni przed duplikatami przez `welcome_sent_at`; `--force` wymusza ponowną wysyłkę, `--dry-run` zwraca podgląd bez wysyłki).
+* **`add <email> [notatka] [--no-email] [--force] [--locale=pl|en]`**: Bezpośrednio dodaje adres do `public.pilot_whitelist` (dziedzicząc język z `waitlist`, jeśli adres był zgłoszony, domyślnie `pl`) i domyślnie wysyła e-mail powitalny (pomiń flagą `--no-email`).
+* **`welcome <email1> [email2 ...] [--dry-run] [--force] [--locale=pl|en]`**: Wysyła e-mail powitalny z linkiem rejestracyjnym do wybranych adresów obecnych na `public.pilot_whitelist` w języku zapisanym dla każdego odbiorcy (opcjonalne `--locale=pl|en` wymusza język dla całej wysyłki; chroni przed duplikatami przez `welcome_sent_at`; `--force` wymusza ponowną wysyłkę, `--dry-run` zwraca podgląd bez wysyłki).
 * **`remove <email>`**: Usuwa adres z `public.pilot_whitelist`.
 
 ## Przykłady interakcji z użytkownikiem

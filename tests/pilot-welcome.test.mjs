@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_APP_ORIGIN,
   buildPilotWelcomeEmailContent,
+  buildWaitlistConfirmationEmailContent,
+  isNonDeliverableTestEmail,
+  normalizePilotLocale,
   normalizePilotWelcomeEmails,
   resolveAppOrigin,
 } from "../supabase/functions/_shared/pilot-welcome.mjs";
@@ -81,4 +84,60 @@ test("buildPilotWelcomeEmailContent builds PL and EN cards with safe escaping an
   assert.equal(en.card.cta.url, "https://caremypet.pl/en/register");
   assert.match(en.subject, /closed pilot/i);
   assert.ok(en.card.paragraphs[0].includes("<strong>user+tag@example.com</strong>"));
+});
+
+test("normalizePilotLocale handles valid locales, case/whitespace, and custom fallbacks", () => {
+  assert.equal(normalizePilotLocale("en"), "en");
+  assert.equal(normalizePilotLocale(" EN "), "en");
+  assert.equal(normalizePilotLocale("PL"), "pl");
+  assert.equal(normalizePilotLocale("de"), "pl");
+  assert.equal(normalizePilotLocale(undefined, null), null);
+  assert.equal(normalizePilotLocale("fr", null), null);
+});
+
+test("isNonDeliverableTestEmail filters reserved test domains while allowing real ones", () => {
+  assert.equal(isNonDeliverableTestEmail("test-automated@caremypet.internal"), true);
+  assert.equal(isNonDeliverableTestEmail("bot@sub.invalid"), true);
+  assert.equal(isNonDeliverableTestEmail("dev@localhost"), true);
+  assert.equal(isNonDeliverableTestEmail("qa@example.test"), true);
+  assert.equal(isNonDeliverableTestEmail("caregiver@gmail.com"), false);
+  assert.equal(isNonDeliverableTestEmail("owner@caremypet.pl"), false);
+});
+
+test("buildWaitlistConfirmationEmailContent builds localized PL and EN confirmation cards", () => {
+  const pl = buildWaitlistConfirmationEmailContent({
+    email: "Opiekun@Example.pl",
+    petsCount: 3,
+    locale: "pl",
+    appOrigin: "https://caremypet.pl/",
+  });
+
+  assert.equal(pl.demoUrl, "https://caremypet.pl/pl/demo/luna");
+  assert.equal(pl.card.locale, "pl");
+  assert.equal(pl.card.cta.url, "https://caremypet.pl/pl/demo/luna");
+  assert.match(pl.subject, /potwierdzenie zapisu/i);
+  assert.ok(pl.card.paragraphs[0].includes("<strong>opiekun@example.pl</strong>"));
+  assert.ok(pl.card.paragraphs[0].includes("3 pupile"));
+
+  const plOne = buildWaitlistConfirmationEmailContent({
+    email: "one@example.pl",
+    petsCount: 1,
+    locale: "pl",
+    appOrigin: "https://caremypet.pl",
+  });
+  assert.ok(plOne.card.paragraphs[0].includes("1 pupil"));
+
+  const en = buildWaitlistConfirmationEmailContent({
+    email: "Caregiver+1@Example.com",
+    petsCount: 2,
+    locale: "en",
+    appOrigin: "https://caremypet.pl",
+  });
+
+  assert.equal(en.demoUrl, "https://caremypet.pl/en/demo/luna");
+  assert.equal(en.card.locale, "en");
+  assert.equal(en.card.cta.url, "https://caremypet.pl/en/demo/luna");
+  assert.match(en.subject, /waitlist confirmation/i);
+  assert.ok(en.card.paragraphs[0].includes("<strong>caregiver+1@example.com</strong>"));
+  assert.ok(en.card.paragraphs[0].includes("2 pets"));
 });

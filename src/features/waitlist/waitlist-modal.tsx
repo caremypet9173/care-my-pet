@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocale } from "next-intl";
+import type { Locale } from "@/i18n/types";
 import {
   IconCheck,
   IconSparkles,
@@ -23,10 +24,13 @@ export function WaitlistModal({
   initialEmail?: string;
 }) {
   const locale = useLocale();
-  const pl = locale === "pl";
+  const defaultLocale: Locale = locale === "en" ? "en" : "pl";
+  const pl = defaultLocale === "pl";
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [email, setEmail] = useState(initialEmail);
   const [petsCount, setPetsCount] = useState(1);
+  const [preferredLocale, setPreferredLocale] = useState<Locale>(defaultLocale);
+  const [submittedLocale, setSubmittedLocale] = useState<Locale>(defaultLocale);
   const [isPending, setIsPending] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -56,6 +60,7 @@ export function WaitlistModal({
   function handleClose() {
     setIsSuccess(false);
     setErrorMessage("");
+    setPreferredLocale(defaultLocale);
     onClose();
   }
 
@@ -66,15 +71,19 @@ export function WaitlistModal({
     setIsPending(true);
     setErrorMessage("");
 
+    const chosenLocale: Locale = preferredLocale;
     const formData = new FormData(e.currentTarget);
+    formData.set("locale", chosenLocale);
     const result = await joinWaitlist(formData);
 
     setIsPending(false);
 
     if (result.ok) {
+      setSubmittedLocale(chosenLocale);
       setIsSuccess(true);
       setEmail("");
       setPetsCount(1);
+      setPreferredLocale(defaultLocale);
     } else {
       setErrorMessage(
         result.error === "invalid_email"
@@ -274,6 +283,51 @@ export function WaitlistModal({
                 </div>
               </div>
 
+              <div className="waitlist-field">
+                <input type="hidden" name="locale" value={preferredLocale} />
+                <div className="waitlist-language-field">
+                  <div className="waitlist-language-header">
+                    <span
+                      id="waitlist-language-label"
+                      className="waitlist-pills-label"
+                    >
+                      {pl ? "Język" : "Language"}
+                    </span>
+                  </div>
+                  <div
+                    className="waitlist-pills-row waitlist-language-row"
+                    role="group"
+                    aria-labelledby="waitlist-language-label"
+                  >
+                    {(
+                      [
+                        { value: "pl", label: "Polski (PL)" },
+                        { value: "en", label: "English (EN)" },
+                      ] as const
+                    ).map((option) => {
+                      const isSelected = preferredLocale === option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          className={`waitlist-pill-btn waitlist-language-btn ${isSelected ? "is-active" : ""}`}
+                          onClick={() => setPreferredLocale(option.value)}
+                          disabled={isPending}
+                          aria-pressed={isSelected}
+                        >
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <small>
+                    {pl
+                      ? "W tym języku wyślemy potwierdzenie zapisu oraz e-mail powitalny."
+                      : "We will send your signup confirmation and welcome email in this language."}
+                  </small>
+                </div>
+              </div>
+
               {errorMessage && (
                 <div
                   className="auth-alert is-error"
@@ -313,14 +367,14 @@ export function WaitlistModal({
               <IconCheck size={32} />
             </div>
             <h2>
-              {pl
+              {submittedLocale === "pl"
                 ? "Dziękujemy! Jesteś na liście!"
                 : "Thank you! You're on the list!"}
             </h2>
             <p>
-              {pl
-                ? "Zapisaliśmy Twój adres. Skontaktujemy się z Tobą mailowo, gdy tylko otworzymy kolejne miejsca w pilotażu."
-                : "Your email has been saved. We will contact you as soon as the next pilot batch opens."}
+              {submittedLocale === "pl"
+                ? "Zapisaliśmy Twój adres i wysłaliśmy potwierdzenie e-mailem. Otrzymasz od nas wiadomość powitalną, gdy tylko otworzymy kolejne miejsca w pilotażu."
+                : "Your email has been saved and we sent you a confirmation email. You will receive a welcome email as soon as the next pilot batch opens."}
             </p>
             <button
               type="button"
@@ -328,7 +382,7 @@ export function WaitlistModal({
               className="waitlist-submit-btn"
               style={{ marginTop: "0.5rem" }}
             >
-              {pl ? "Super, zamknij okno" : "Close window"}
+              {submittedLocale === "pl" ? "Super, zamknij okno" : "Close window"}
             </button>
           </div>
         )}

@@ -69,21 +69,6 @@
 .auth-alert-action:hover {
   text-decoration-thickness: 2px;
 }
-.auth-alert-secondary-action {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0.25rem 0;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: inherit;
-  opacity: 0.85;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.auth-alert-secondary-action:hover {
-  opacity: 1;
-}
 .auth-alert.is-pilot {
   background: #fffbeb;
   border: 1px solid #fde68a;

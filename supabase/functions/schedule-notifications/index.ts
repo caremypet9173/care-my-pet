@@ -1,8 +1,12 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.117.3";
 import {
   buildPilotWelcomeEmailContent,
+  buildWaitlistConfirmationEmailContent,
+  isNonDeliverableTestEmail,
+  normalizePilotLocale,
   normalizePilotWelcomeEmails,
   resolveAppOrigin,
+  type PilotLocale,
 } from "../_shared/pilot-welcome.mjs";
 import { escapeHtml } from "../_shared/recovery-crypto.mjs";
 import { renderEmailCard } from "../_shared/recovery-email.ts";
@@ -165,6 +169,7 @@ interface WaitlistEntryRow {
   id: string;
   email: string;
   pets_count: number;
+  locale?: string | null;
   notes: string | null;
   status: string;
   created_at: string;
@@ -197,6 +202,7 @@ function buildWaitlistDigestEmail(
   const rowsHtml = entries
     .map((entry) => {
       const petsLabel = `${entry.pets_count} ${pluralizePl(entry.pets_count, "pupil", "pupile", "pupili")}`;
+      const entryLocale = normalizePilotLocale(entry.locale, "pl");
       const createdAtPl = formatDateTimeWarsaw(entry.created_at);
       const safeEmail = escapeHtml(entry.email);
       const safeNotes = entry.notes?.trim() ? escapeHtml(entry.notes.trim()) : "";
@@ -209,6 +215,7 @@ function buildWaitlistDigestEmail(
           <div style="margin-bottom:6px;">
             <span style="display:inline-block;background:#164d34;color:#ffffff;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;letter-spacing:0.04em;">NOWE ZGŁOSZENIE</span>
             <span style="display:inline-block;background:#eef3ee;color:#164d34;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;margin-left:6px;">🐾 ${escapeHtml(petsLabel)}</span>
+            <span style="display:inline-block;background:#f3efe6;color:#4a463f;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;margin-left:6px;">🌐 ${entryLocale.toUpperCase()}</span>
           </div>
           <div style="font-size:16px;font-weight:700;color:#1f241f;margin:4px 0;word-break:break-word;">
             ${safeEmail}
@@ -821,7 +828,7 @@ Deno.serve(async (req) => {
 
     const { data: unnotified, error: fetchErr } = await adminClient
       .from("waitlist")
-      .select("id, email, pets_count, notes, status, created_at")
+      .select("id, email, pets_count, locale, notes, status, created_at")
       .eq("status", "pending")
       .is("admin_notified_at", null)
       .order("created_at", { ascending: true })
@@ -903,6 +910,126 @@ Deno.serve(async (req) => {
     });
   }
 
+  if (action === "waitlist_confirmation") {
+    const cronAuthorized = await isAuthorizedCronRequest(req, adminClient);
+    if (!cronAuthorized) {
+      return reply({ error: "unauthorized" }, 401);
+    }
+
+    const dryRun = body.dry_run === true;
+    const force = body.force === true;
+    const explicitLocale = normalizePilotLocale(body.locale, null);
+    const { valid } = normalizePilotWelcomeEmails(body.email, 1);
+
+    if (valid.length === 0) {
+      return reply({ error: "invalid_email" }, 400);
+    }
+
+    const targetEmail = valid[0];
+    if (isNonDeliverableTestEmail(targetEmail)) {
+      return reply({
+        ok: true,
+        sent: false,
+        skipped: true,
+        reason: "test_domain",
+        email: targetEmail,
+      });
+    }
+
+    const { data: waitlistRow, error: fetchErr } = await adminClient
+      .from("waitlist")
+      .select("id, email, pets_count, locale, status, confirmation_sent_at")
+      .eq("email", targetEmail)
+      .maybeSingle();
+
+    if (fetchErr) {
+      console.error("[WaitlistConfirmation] Failed to load waitlist entry:", fetchErr);
+      return reply({ error: "database_error", detail: fetchErr.message }, 500);
+    }
+
+    if (!waitlistRow) {
+      return reply({
+        ok: true,
+        sent: false,
+        skipped: true,
+        reason: "not_found",
+        email: targetEmail,
+      });
+    }
+
+    if (waitlistRow.status === "invited" && !force) {
+      return reply({
+        ok: true,
+        sent: false,
+        skipped: true,
+        reason: "already_invited",
+        email: waitlistRow.email,
+      });
+    }
+
+    const effectiveLocale: PilotLocale =
+      explicitLocale ?? normalizePilotLocale(waitlistRow.locale, "pl");
+    const appOrigin = resolveAppOrigin(
+      Deno.env.get("SITE_URL"),
+      Deno.env.get("APP_URL"),
+    );
+    const content = buildWaitlistConfirmationEmailContent({
+      email: String(waitlistRow.email),
+      petsCount: Number(waitlistRow.pets_count ?? 1),
+      locale: effectiveLocale,
+      appOrigin,
+    });
+
+    if (dryRun) {
+      return reply({
+        ok: true,
+        dry_run: true,
+        sent: false,
+        email: waitlistRow.email,
+        locale: effectiveLocale,
+        subject: content.subject,
+        demo_url: content.demoUrl,
+      });
+    }
+
+    const html = renderEmailCard(content.card);
+    const sent = await sendSmtpEmail({
+      to: String(waitlistRow.email),
+      subject: content.subject,
+      html,
+    });
+
+    if (!sent) {
+      return reply(
+        { error: "smtp_send_failed", email: waitlistRow.email },
+        500,
+      );
+    }
+
+    const { error: markErr } = await adminClient
+      .from("waitlist")
+      .update({ confirmation_sent_at: new Date().toISOString() })
+      .eq("id", waitlistRow.id);
+
+    if (markErr) {
+      console.error(
+        "[WaitlistConfirmation] Failed to mark confirmation_sent_at:",
+        markErr,
+      );
+    }
+
+    return reply({
+      ok: true,
+      dry_run: false,
+      sent: true,
+      email: waitlistRow.email,
+      locale: effectiveLocale,
+      subject: content.subject,
+      demo_url: content.demoUrl,
+      ...(markErr ? { warning: "mark_confirmation_sent_failed" } : {}),
+    });
+  }
+
   if (action === "pilot_welcome") {
     const cronAuthorized = await isAuthorizedCronRequest(req, adminClient);
     if (!cronAuthorized) {
@@ -911,7 +1038,7 @@ Deno.serve(async (req) => {
 
     const dryRun = body.dry_run === true;
     const force = body.force === true;
-    const locale = body.locale === "en" ? "en" : "pl";
+    const explicitLocale = normalizePilotLocale(body.locale, null);
     const rawEmails = body.emails !== undefined ? body.emails : body.email;
     const { valid, invalid, truncated } = normalizePilotWelcomeEmails(rawEmails);
 
@@ -925,24 +1052,43 @@ Deno.serve(async (req) => {
       );
     }
 
-    const { data: whitelistRows, error: wlErr } = await adminClient
-      .from("pilot_whitelist")
-      .select("email, welcome_sent_at")
-      .in("email", valid);
+    const [{ data: whitelistRows, error: wlErr }, { data: waitlistRows }] =
+      await Promise.all([
+        adminClient
+          .from("pilot_whitelist")
+          .select("email, locale, welcome_sent_at")
+          .in("email", valid),
+        adminClient
+          .from("waitlist")
+          .select("email, locale")
+          .in("email", valid),
+      ]);
 
     if (wlErr) {
       console.error("[PilotWelcome] Failed to load pilot_whitelist:", wlErr);
       return reply({ error: "database_error", detail: wlErr.message }, 500);
     }
 
+    const waitlistLocaleMap = new Map<string, PilotLocale>();
+    for (const row of waitlistRows ?? []) {
+      const normalized = String(row.email).trim().toLowerCase();
+      const loc = normalizePilotLocale(row.locale, null);
+      if (loc) waitlistLocaleMap.set(normalized, loc);
+    }
+
     const whitelistMap = new Map<
       string,
-      { email: string; welcome_sent_at: string | null }
+      { email: string; locale: PilotLocale; welcome_sent_at: string | null }
     >();
     for (const row of whitelistRows ?? []) {
       const normalized = String(row.email).trim().toLowerCase();
+      const resolvedLocale: PilotLocale =
+        normalizePilotLocale(row.locale, null) ??
+        waitlistLocaleMap.get(normalized) ??
+        "pl";
       whitelistMap.set(normalized, {
         email: String(row.email),
+        locale: resolvedLocale,
         welcome_sent_at: row.welcome_sent_at ? String(row.welcome_sent_at) : null,
       });
     }
@@ -975,24 +1121,58 @@ Deno.serve(async (req) => {
       targets.push(email);
     }
 
+    const resolveRecipientLocale = (email: string): PilotLocale =>
+      explicitLocale ??
+      whitelistMap.get(email)?.locale ??
+      waitlistLocaleMap.get(email) ??
+      "pl";
+
     const appOrigin = resolveAppOrigin(
       Deno.env.get("SITE_URL"),
       Deno.env.get("APP_URL"),
     );
+    const previewEmail = targets[0] ?? valid[0];
+    const previewLocale = resolveRecipientLocale(previewEmail);
     const preview = buildPilotWelcomeEmailContent({
-      email: targets[0] ?? valid[0],
-      locale,
+      email: previewEmail,
+      locale: previewLocale,
       appOrigin,
     });
+
+    const targetDetails = targets.map((email) => {
+      const recipientLocale = resolveRecipientLocale(email);
+      const content = buildPilotWelcomeEmailContent({
+        email,
+        locale: recipientLocale,
+        appOrigin,
+      });
+      return {
+        email,
+        locale: recipientLocale,
+        subject: content.subject,
+        register_url: content.registerUrl,
+      };
+    });
+
+    const distinctLocales = Array.from(
+      new Set(targetDetails.map((item) => item.locale)),
+    );
+    const summaryLocale =
+      distinctLocales.length === 1
+        ? distinctLocales[0]
+        : distinctLocales.length > 1
+          ? "mixed"
+          : previewLocale;
 
     if (dryRun) {
       return reply({
         ok: true,
         dry_run: true,
-        locale,
+        locale: summaryLocale,
         register_url: preview.registerUrl,
         subject: preview.subject,
         would_send: targets,
+        would_send_details: targetDetails,
         skipped,
         truncated,
       });
@@ -1002,10 +1182,11 @@ Deno.serve(async (req) => {
       return reply({
         ok: true,
         dry_run: false,
-        locale,
+        locale: summaryLocale,
         register_url: preview.registerUrl,
         subject: preview.subject,
         sent: [],
+        sent_details: [],
         skipped,
         failed: [],
         truncated,
@@ -1024,13 +1205,20 @@ Deno.serve(async (req) => {
     }
 
     const sent: string[] = [];
+    const sentDetails: Array<{
+      email: string;
+      locale: PilotLocale;
+      subject: string;
+      register_url: string;
+    }> = [];
     const failed: Array<{ email: string; error: string }> = [];
 
     try {
       for (const email of targets) {
+        const recipientLocale = resolveRecipientLocale(email);
         const content = buildPilotWelcomeEmailContent({
           email,
-          locale,
+          locale: recipientLocale,
           appOrigin,
         });
         const html = renderEmailCard(content.card);
@@ -1042,6 +1230,12 @@ Deno.serve(async (req) => {
             html,
           });
           sent.push(email);
+          sentDetails.push({
+            email,
+            locale: recipientLocale,
+            subject: content.subject,
+            register_url: content.registerUrl,
+          });
         } catch (err) {
           failed.push({
             email,
@@ -1071,10 +1265,11 @@ Deno.serve(async (req) => {
       {
         ok: failed.length === 0,
         dry_run: false,
-        locale,
+        locale: summaryLocale,
         register_url: preview.registerUrl,
         subject: preview.subject,
         sent,
+        sent_details: sentDetails,
         skipped,
         failed,
         truncated,

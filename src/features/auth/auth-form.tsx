@@ -223,12 +223,6 @@ export function AuthForm({ mode, configured, initialError }: {
                       ? "Zapisz się na listę oczekujących →"
                       : "Join the pilot waitlist →"}
                   </button>
-                  <a
-                    href="mailto:caremypet9173@gmail.com?subject=CareMyPet%20-%20Pro%C5%9Bba%20o%20dost%C4%99p%20do%20pilota%C5%BCu"
-                    className="auth-alert-secondary-action"
-                  >
-                    {pl ? "Lub napisz e-mail" : "Or email us"}
-                  </a>
                 </div>
               </>
             ) : error === t.alreadyRegistered ? (

@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import type { Locale } from "@/i18n/types";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 
 export interface WaitlistResult {
@@ -18,6 +19,8 @@ export async function joinWaitlist(formData: FormData): Promise<WaitlistResult> 
 
   const rawEmail = String(formData.get("email") ?? "").trim().toLowerCase();
   const rawPetsCount = Number(formData.get("pets_count") ?? 1);
+  const rawLocale = String(formData.get("locale") ?? "pl").trim().toLowerCase();
+  const locale: Locale = rawLocale === "en" ? "en" : "pl";
 
   const emailRegex = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
   if (!rawEmail || !emailRegex.test(rawEmail) || rawEmail.length > 254) {
@@ -44,10 +47,11 @@ export async function joinWaitlist(formData: FormData): Promise<WaitlistResult> 
       },
     });
 
-    // Bezpieczny zapis do waitlist z normalizacją i walidacją
+    // Bezpieczny zapis do waitlist z normalizacją, walidacją i preferowanym językiem
     const { error } = await supabase.rpc("add_waitlist_entry", {
       p_email: rawEmail,
       p_pets_count: petsCount,
+      p_locale: locale,
     });
 
     if (error) {

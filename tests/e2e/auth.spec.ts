@@ -13,23 +13,30 @@ test("registration rejects email not on pilot whitelist and opens pre-filled wai
   await expect(page.getByRole("main").getByRole("alert")).toContainText(
     "Trwa zamknięty pilotaż CareMyPet",
   );
+  await expect(page.getByRole("main").locator('a[href^="mailto:"]')).toHaveCount(0);
   await page.getByRole("button", { name: "Zapisz się na listę oczekujących →" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel("Twój adres e-mail *")).toHaveValue("uninvited@example.com");
+  await expect(dialog.getByRole("button", { name: "Polski (PL)" })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("button", { name: "English (EN)" })).toHaveAttribute("aria-pressed", "false");
   await dialog.getByRole("button", { name: "Zamknij" }).click();
   await expect(dialog).toHaveCount(0);
 });
 
-test("pilot_restricted login alert offers accessible waitlist modal", async ({ page }) => {
+test("pilot_restricted login alert offers only accessible waitlist modal without email link", async ({ page }) => {
   await page.goto("/pl/login?error=pilot_restricted");
   await page.getByRole("button", { name: "Rozumiem", exact: true }).click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText(
     "Trwa zamknięty pilotaż CareMyPet",
   );
+  await expect(page.getByRole("main").locator('a[href^="mailto:"]')).toHaveCount(0);
   expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
   await page.getByRole("button", { name: "Zapisz się na listę oczekujących →" }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Polski (PL)" })).toHaveAttribute("aria-pressed", "true");
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
 });
 
 test("email registration sends activation link for eligible pilot email", async ({ page }) => {

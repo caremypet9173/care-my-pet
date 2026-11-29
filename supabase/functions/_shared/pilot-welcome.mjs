@@ -6,6 +6,49 @@ export const MAX_PILOT_WELCOME_BATCH = 50;
 const PILOT_EMAIL_PATTERN =
   /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 const CONTROL_CHARS_PATTERN = /[\r\n\0]/;
+const NON_DELIVERABLE_TEST_DOMAIN_PATTERN =
+  /@([^@]+\.)?(internal|invalid|localhost|test)$/i;
+
+/**
+ * Normalizes a pilot email locale to "pl" | "en", returning fallback when unset/invalid.
+ * @template {string | null} T
+ * @param {unknown} rawLocale
+ * @param {T} [fallback]
+ * @returns {"pl" | "en" | T}
+ */
+export function normalizePilotLocale(rawLocale, fallback = /** @type {any} */ ("pl")) {
+  if (typeof rawLocale === "string") {
+    const normalized = rawLocale.trim().toLowerCase();
+    if (normalized === "pl" || normalized === "en") {
+      return normalized;
+    }
+  }
+  return fallback;
+}
+
+/**
+ * Detects reserved/non-deliverable test email domains so automated tests never trigger SMTP bounces.
+ * @param {unknown} rawEmail
+ * @returns {boolean}
+ */
+export function isNonDeliverableTestEmail(rawEmail) {
+  if (typeof rawEmail !== "string") return false;
+  return NON_DELIVERABLE_TEST_DOMAIN_PATTERN.test(rawEmail.trim().toLowerCase());
+}
+
+/**
+ * @param {number} count
+ */
+function formatPetsCountPl(count) {
+  const abs = Math.abs(count);
+  const mod10 = abs % 10;
+  const mod100 = abs % 100;
+  if (abs === 1) return "1 pupil";
+  if (mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14)) {
+    return `${abs} pupile`;
+  }
+  return `${abs} pupili`;
+}
 
 /**
  * Resolves a safe public origin for Care My Pet links in emails.
@@ -138,6 +181,70 @@ export function buildPilotWelcomeEmailContent(params) {
       },
       footerNote:
         "Otrzymujesz tę wiadomość, ponieważ Twój adres został zaproszony do zamkniętego pilotażu Care My Pet.",
+    },
+  };
+}
+
+/**
+ * Builds the subject, demo CTA URL, and email card payload for a waitlist signup confirmation email.
+ * @param {{ email: string; petsCount?: number; locale?: "pl" | "en"; appOrigin?: string }} params
+ */
+export function buildWaitlistConfirmationEmailContent(params) {
+  const locale = normalizePilotLocale(params.locale, "pl");
+  const origin = resolveAppOrigin(params.appOrigin, undefined);
+  const demoUrl = `${origin}/${locale}/demo/luna`;
+  const safeEmail = escapeHtml(params.email.trim().toLowerCase());
+  const rawCount = Number(params.petsCount ?? 1);
+  const petsCount =
+    Number.isFinite(rawCount) && rawCount >= 1 && rawCount <= 50
+      ? Math.floor(rawCount)
+      : 1;
+
+  if (locale === "en") {
+    const petsSummary = petsCount === 1 ? "1 pet" : `${petsCount} pets`;
+    return {
+      subject: "Care My Pet — pilot waitlist confirmation",
+      demoUrl,
+      card: {
+        locale: "en",
+        subtitle: "Digital health record for your pets",
+        badge: "Waitlist confirmed",
+        heading: "Thank you for joining the Care My Pet pilot waitlist!",
+        paragraphs: [
+          `We have saved your email address (<strong>${safeEmail}</strong>) on the Care My Pet closed pilot waitlist (${petsSummary}).`,
+          `We open access gradually in batches. As soon as a spot opens up and your address is activated, we will send you a separate welcome email with your registration link.`,
+          `In the meantime, you can explore our interactive demo record and see how Care My Pet keeps lab results, visits, and medications organized.`,
+        ],
+        cta: {
+          label: "Explore the live demo",
+          url: demoUrl,
+        },
+        footerNote:
+          "You are receiving this email because this address was submitted to the Care My Pet pilot waitlist. If this wasn't you, you can safely ignore this message.",
+      },
+    };
+  }
+
+  const petsSummary = formatPetsCountPl(petsCount);
+  return {
+    subject: "Care My Pet — potwierdzenie zapisu na listę oczekujących pilotażu",
+    demoUrl,
+    card: {
+      locale: "pl",
+      subtitle: "Cyfrowa kartoteka zdrowia Twoich pupili",
+      badge: "Lista oczekujących",
+      heading: "Dziękujemy za zapis na pilotaż Care My Pet!",
+      paragraphs: [
+        `Potwierdzamy zapis adresu <strong>${safeEmail}</strong> na listę oczekujących zamkniętego pilotażu Care My Pet (${petsSummary}).`,
+        `Dostęp otwieramy stopniowo w kolejnych turach. Gdy tylko zwolni się miejsce i aktywujemy Twój adres, wyślemy osobną wiadomość powitalną z linkiem do założenia konta.`,
+        `W międzyczasie możesz zobaczyć interaktywną kartotekę pokazową i sprawdzić, jak Care My Pet pomaga uporządkować badania, wizyty i leki pupili.`,
+      ],
+      cta: {
+        label: "Zobacz demo aplikacji",
+        url: demoUrl,
+      },
+      footerNote:
+        "Otrzymujesz tę wiadomość, ponieważ ten adres został zapisany na listę oczekujących pilotażu Care My Pet. Jeśli to nie Ty, możesz zignorować tego e-maila.",
     },
   };
 }

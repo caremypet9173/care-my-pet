@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { DEFAULT_SMTP_USER } from "../supabase/functions/_shared/smtp-config.mjs";
 
 const normalizeNewlines = (text) => text.replace(/\r\n/g, "\n").trimEnd();
 
@@ -70,7 +71,7 @@ test("legal documents contain no obsolete domains, defunct EU ODR links, localho
   }
 });
 
-test("PL and EN legal documents match versions, keep the #cookies section 8 anchor, and share one contact email with auth UI", () => {
+test("PL and EN legal documents match versions, keep the #cookies section 8 anchor, and share one contact email", () => {
   assert.equal(
     extractVersion(content.privacyPl, LEGAL_FILES.privacyPl),
     extractVersion(content.privacyEn, LEGAL_FILES.privacyEn),
@@ -87,16 +88,20 @@ test("PL and EN legal documents match versions, keep the #cookies section 8 anch
   assert.match(content.privacyEn, /^## 8\. Cookies/m);
 
   const authFormSource = readFileSync("src/features/auth/auth-form.tsx", "utf8");
-  const authMailtoMatch = authFormSource.match(/href="mailto:([^"?]+)/);
-  assert.ok(authMailtoMatch, "Expected pilot contact mailto link in auth-form.tsx");
-  const expectedEmail = authMailtoMatch[1];
+  assert.doesNotMatch(
+    authFormSource,
+    /href="mailto:/,
+    "auth-form.tsx should offer only pilot waitlist signup, without a mailto link",
+  );
+
+  const expectedEmail = DEFAULT_SMTP_USER;
 
   for (const key of ["privacyPl", "privacyEn", "termsPl", "termsEn"]) {
     const emails = extractEmails(content[key]);
     assert.deepEqual(
       emails,
       [expectedEmail],
-      `${LEGAL_FILES[key]} contact email(s) ${JSON.stringify(emails)} must match auth-form.tsx (${expectedEmail})`,
+      `${LEGAL_FILES[key]} contact email(s) ${JSON.stringify(emails)} must match expected contact email (${expectedEmail})`,
     );
   }
 });
