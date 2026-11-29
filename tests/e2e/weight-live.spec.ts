@@ -34,6 +34,11 @@ test('weight create, edit, validation and persistence',async({page},info)=>{
  for(const measurement of [{kg:'abc',measured_on:'2026-10-18',note:''},{kg:'4',measured_on:'2099-01-01',note:''}])expect((await client.functions.invoke('pet-weight',{body:{...body,measurement}})).error?.context.status).toBe(400);
  await expect(dialog).not.toBeVisible();await page.reload();await expect(page.getByText('Synthetic test note',{exact:true})).toBeVisible();
  expect((await client.from('pet_weight').select('id').eq('pet_id',pet.id)).data).toHaveLength(2);
+ if (info.project.name === 'mobile') {
+   await expect(page.locator('.weight-chart svg')).toBeVisible();
+   const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+   expect(documentWidth).toBeLessThanOrEqual(page.viewportSize()!.width);
+ }
  expect(hydrationErrors).toEqual([]);
  expect((await new AxeBuilder({page}).include('main').analyze()).violations).toEqual([]);
  if(info.project.name==='desktop')expect(await page.locator('.weight-layout').evaluate(el=>getComputedStyle(el).display)).toBe('grid');
