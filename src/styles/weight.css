@@ -12,3 +12,6 @@
 .weight-delete-dialog footer .weight-delete-confirm:hover:not(:disabled){background:#873225}
 .weight-delete-dialog button:focus-visible{outline:2px solid #32766c;outline-offset:3px}
 @media(max-width:600px){.weight-delete-content{padding-inline:1rem}.weight-delete-summary{flex-wrap:wrap}}
+
+/* Reserve space for the unit even when the dialog input rule sets padding. */
+.weight-dialog .weight-input input { padding-right: 6rem; }
