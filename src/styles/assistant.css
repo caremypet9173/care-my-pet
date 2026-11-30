@@ -102,3 +102,15 @@
   .assistant-header-actions { width: 100%; }
   .assistant-suggestions { min-width: 0; }
 }
+
+/* Let every chat grid shrink to its available width, including long content. */
+.assistant-panel, .assistant-chat-card.pet-panel, .assistant-empty-state,
+.assistant-composer, .assistant-thread, .assistant-message-body { grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; }
+.assistant-workspace, .assistant-sidebar, .assistant-error, .assistant-suggestion-chip,
+.assistant-composer textarea, .assistant-message-content { min-width: 0; max-width: 100%; }
+.assistant-error, .assistant-suggestion-chip, .assistant-message-content { overflow-wrap: anywhere; }
+.assistant-suggestion-chip span, .assistant-source-chip span, .assistant-followup-chip { min-width: 0; overflow-wrap: anywhere; }
+.assistant-source-chip { max-width: 100%; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .assistant-suggestions { grid-template-columns: minmax(0, 1fr); }
+}
