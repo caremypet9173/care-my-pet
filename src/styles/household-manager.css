@@ -468,3 +468,10 @@
   font-size: 0.85rem;
   color: var(--color-text-muted);
 }
+
+/* Keep member details readable when management buttons do not fit beside them. */
+@media (max-width: 640px) {
+  .household-member-item { flex-wrap: wrap; align-items: flex-start; }
+  .household-member-info { flex: 1 1 calc(100% - 56px); }
+  .household-member-actions { flex: 1 1 100%; flex-wrap: wrap; padding-left: 56px; }
+}
