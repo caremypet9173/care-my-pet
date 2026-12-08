@@ -6,16 +6,16 @@ Import oryginalnych obrazów z eksportu tego ekranu: 2026-10-01.
 
 | Plik | Pochodzenie / zastosowanie |
 |---|---|
-| `public/media/pets-together.png` | Zdjęcie psa i kota, hero zatwierdzonego ekranu |
-| `public/media/luna.png` | Portret Luny z tej samej referencji |
+| `public/media/pets-together-2026.png` | Obraz wygenerowany przez AI w grudniu 2026: czarno-biały pies i rudo-biała kotka odpoczywają na kocu; hero, kadrowanie responsywne |
+| `public/media/luna-2026.png` | Obraz wygenerowany przez AI w grudniu 2026 na podstawie nowego obrazu hero: portret fikcyjnej Luny, kadrowany również do awatara |
 | `public/media/luna-cover.png` | Tło koca z „Forest — Moja Luna — Profil i podsumowanie”, ekran `72bf93de4d4043ba9dec8591de4291c0`, import 2026-10-01 |
 | `public/brand/mark.png` | Ikona Forest 192 px z `assets/brand/icon/pictorial/forest` |
 | `public/brand/favicon.png` | Ikona Forest 32 px z tego samego katalogu |
 | `public/brand/apple-touch-icon.png` | Ikona Forest 180 px z tego samego katalogu |
 | `public/media/guides/*.webp` | Zrzuty ekranu do poradników Centrum pomocy (`/help/*`): zanonimizowane i wykadrowane ekrany ustawień Androida (autor projektu) oraz widoki aplikacji Care My Pet wygenerowane Playwrightem na fikcyjnych danych demonstracyjnych |
 
-Pochodzenie zdjęć z projektu Stitch potwierdzone; niezależna licencja fotografii
-nie była dołączona do eksportu. Przed publikacją należy potwierdzić prawo do użycia.
+Tło `luna-cover.png` pochodzi z projektu Stitch; niezależna licencja fotografii
+nie była dołączona do eksportu.
 Publiczne przykłady nie przedstawiają danych prawdziwego opiekuna.
 
 Zdjęcia obsługuje `next/image`: rozmiary responsywne i negocjacja WebP/AVIF.
